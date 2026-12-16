@@ -1,0 +1,255 @@
+{
+  "sources": {
+    "api-changelog": {
+      "etag": "W/\"4a5afe4d8f4a8dc86d6f951538c8c7a2\"",
+      "items": {},
+      "lastModified": "Tue, 15 Dec 2026 19:16:14 GMT"
+    },
+    "app-builds": {
+      "etag": "W/\"0x8DF5B082305106A\"",
+      "items": {
+        "26.1209.22210": {
+          "h": "51c8cd6bd645982c",
+          "s": "51c8cd6b"
+        },
+        "26.1209.32027": {
+          "h": "3dc4db4eba22a92f",
+          "s": "3dc4db4e"
+        },
+        "26.1209.41427": {
+          "h": "d44198da7e157e47",
+          "s": "d44198da"
+        },
+        "26.1212.21740": {
+          "h": "cd75e6524f95ad6c",
+          "s": "cd75e652"
+        },
+        "26.1212.32238": {
+          "h": "a6fd2d9fd495308b",
+          "s": "a6fd2d9f"
+        },
+        "26.1212.41233": {
+          "h": "b46aaf7aefed2285",
+          "s": "b46aaf7a"
+        },
+        "26.727.51351": {
+          "h": "27ccc58b18fc1f46",
+          "s": "27ccc58b"
+        },
+        "26.730.61639": {
+          "h": "f9673af06a3f1a53",
+          "s": "f9673af0"
+        },
+        "26.803.41515": {
+          "h": "14903155b5290ea1",
+          "s": "14903155"
+        },
+        "26.803.61601": {
+          "h": "a0a2bc9f01facafe",
+          "s": "a0a2bc9f"
+        },
+        "26.803.81509": {
+          "h": "4b0bed096b2f86e6",
+          "s": "4b0bed09"
+        }
+      },
+      "lastModified": "Wed, 16 Dec 2026 00:04:21 GMT"
+    },
+    "changelog-rss": {
+      "etag": "W/\"9c35dcea833e9229add43794e22cc0df\"",
+      "items": {
+        "https://developers.openai.com/codex/changelog/#codex-2026-12-14-skydive": {
+          "h": "0e3b128e9e7a2f5c",
+          "s": "198b6d06 3dd78b6a"
+        }
+      },
+      "lastModified": "Wed, 16 Dec 2026 00:07:47 GMT"
+    },
+    "community-tag": {
+      "items": {
+        "community.openai.com-topic-1431315": {
+          "h": "58169e436c965440",
+          "s": "0c2688d3 2c524646 2de126c9 3c58cb66 46576606 4ee22538 5ec3ddd5 6bab5325 8ff8e450 9bd3b886 9e9fedbe ab8503a6 c41b2cdc cb166058 cd608320 d83deb01 f18c716c f8203a57 faa9a2cf"
+        }
+      }
+    },
+    "docs-whats-new": {
+      "items": {
+        "what-s-new/december-14-2026/control-your-mac-by-voice-with-skydive": {
+          "h": "0a4b480b8f21b829",
+          "s": "4ea05523 599bf2fd 768f3e14 b7538383 c070b67a"
+        }
+      }
+    },
+    "help-macos-notes": {
+      "items": {}
+    },
+    "help-release-notes": {
+      "items": {
+        "december-14-2026/skydive-in-chatgpt-for-mac": {
+          "h": "6bf8370c6c9e7840",
+          "s": "191fa306 425157be 599bf2fd 5e587e3a 9c8ec007 c6694f85 cbb60f57 d2935180 f887e2f2"
+        }
+      }
+    },
+    "help-skydive": {
+      "items": {
+        "customize-skydive/add-custom-instructions": {
+          "h": "3ea17fa42f4fb831",
+          "s": "43ecfd28 886b99d5 9b7cd687 ac96fb01 f196bc10"
+        },
+        "customize-skydive/adjust-the-action-speed": {
+          "h": "7ebc59d9b6742b81",
+          "s": "43ecfd28 60bbf137 76c05447 77a2502f 7a01c8d0 b8ec364f e240788c"
+        },
+        "customize-skydive/change-your-keyboard-shortcut": {
+          "h": "81a145374beca28b",
+          "s": "43ecfd28 5a8d5ac8 b16e0b0b d81743a6"
+        },
+        "how-openai-handles-data-from-the-skydive": {
+          "h": "4ad9165712b85e1d",
+          "s": "01d9301f 20ce9fb6 6e12180c 88c55f73"
+        },
+        "overview": {
+          "h": "70cf6bbaf5165bd1",
+          "s": "30de9d79 60f7495b bb81e650 c5983fd7 c80ef6ca d4b1ea57 f981707e"
+        },
+        "overview/availability": {
+          "h": "fae79a8d2ec7d7a1",
+          "s": "12f67f85 20a785e3 42f651ce 47bd82a7 6c6ffc69 f31db067 fd3582e3"
+        },
+        "overview/find-skydive-in-the-mac-app": {
+          "h": "1fdaf84d9d6f03c3",
+          "s": "006abbf9 44751e23 47bd82a7 50e5a4f5 6cefecba 74ea4a5b 8f107dbb ed479c69"
+        },
+        "set-up-skydive": {
+          "h": "abb77d7320a9e2a8",
+          "s": "16761574 215f5fe6 2b19d43c 42904146 7cfa3c94 8ba634e7 9a87a365 9a9cfd77 bbdc4504 cfc1dbdd d60fa389 eeb8fa53"
+        },
+        "set-up-skydive/manage-permissions-after-setup": {
+          "h": "02b048d89c2578d8",
+          "s": "31c50087 46e4bc3a 75ff32ef 7635f14d f1a2584f"
+        },
+        "usage-limits/model-speed": {
+          "h": "3b0eb485acca2d25",
+          "s": "18815396 56923e79 8b9ab567 a4e173e1 c326e990"
+        },
+        "usage-limits/what-counts-toward-my-usage": {
+          "h": "89c478a650bc43e9",
+          "s": "0b1fa766 363817e7 4d959c1a 84126e02 8b9ab567 eba9b5b1"
+        },
+        "usage-limits/what-happens-when-i-use-up-my-allowance": {
+          "h": "f16c26e43a107d42",
+          "s": "07674d0c 077a8dfb 19b2c5b6 1b4a1f96 2eea71c8 3c194e97 61f10a9f 8b9ab567 90f1baec 93415c05 b42163a8 c227a631 e2ea16e8 f99c6763 febfb68d"
+        },
+        "usage-limits/what-notices-will-i-see": {
+          "h": "2d280341a7bd4cf9",
+          "s": "0aa97cbc 0b1323fa 2536b2d3 4afac07c 5148b048 8b9ab567 c24efeb4 d9c25d4c"
+        },
+        "usage-limits/when-does-skydive-pause": {
+          "h": "e8ceade27e9a248b",
+          "s": "0ee7fb3e 398575d7 3d1c9700 5adde612 6548b73b 66aaa364 79f6ba57 88ad5e34 8b9ab567 b166204e c0958eda cd992495"
+        },
+        "use-skydive": {
+          "h": "5a8a19fb1bbc88fa",
+          "s": "20a66a78 4951d622 75d66b3c 7e057eb9 bed59716"
+        },
+        "use-skydive/ask-for-guidance-or-request-an-edit": {
+          "h": "b7caa357297bce8b",
+          "s": "17420373 1c07b73f 2ca7913a 742a97de 822349ce c71ed9ea dea4a5dd eebc709a f3f2873e"
+        },
+        "use-skydive/clear-a-pointer-drawing-or-note": {
+          "h": "506395bf033395c7",
+          "s": "3f3c4faa 5dc057cb 803f238f 822349ce"
+        },
+        "use-skydive/mute-or-unmute-your-microphone": {
+          "h": "55de70c6213c567f",
+          "s": "2b1aabce 70d2251e 822349ce c0329db6"
+        },
+        "use-skydive/send-feedback-or-quit-skydive": {
+          "h": "65ec49dcccd71386",
+          "s": "2bf97321 822349ce 8440d337 cd410660"
+        },
+        "use-skydive/take-over-or-stop-a-task": {
+          "h": "e9abc23a04e9ee1d",
+          "s": "06e6ae78 44cdd2ad 7b2bbcd6 822349ce 99e12e52 d8de68be e9748273"
+        },
+        "using-skydive-on-your-mac": {
+          "h": "2d4610ee5ec02c7e",
+          "s": "09abac70 309f0a7a 37eb7a53 7af8657e b307640c fff54013"
+        }
+      }
+    },
+    "help-windows-notes": {
+      "items": {}
+    },
+    "openai-news": {
+      "items": {
+        "https://openai.com/index/meet-skydive": {
+          "h": "ed4828b1cba6566b",
+          "s": "33ffa8ec adb2ab1b f18c716c"
+        }
+      }
+    },
+    "openai-release-notes": {
+      "items": {}
+    },
+    "skydive-docs": {
+      "items": {
+        "skydive": {
+          "h": "3c9fae0805f497d1",
+          "s": "36788672 57eedc3e 6a83d7db 74b62aff 9f4366fd a90bd757 c9791bc8 cf216cb9 d052b380 f000de60 f7bd8a19 fa45f90c"
+        },
+        "skydive/access": {
+          "h": "e1c82d6591ce7859",
+          "s": "0c58e3a5 46295255 50209ff8 7835dad9 9ccc97c6 ad33e271 b36828d0 b5560cee cde32588 d3bbbb20 e3495caf ec5ba0ab"
+        },
+        "skydive/configuration": {
+          "h": "17666af3e2d029f7",
+          "s": "6c8c790e 7ce0bcef 9ccc97c6 b332c349 b740bc87 c20ebf55 d6754280 de02ed3d"
+        },
+        "skydive/get-started": {
+          "h": "a0bcb56851170a18",
+          "s": "217316f5 293241ef 2a634b91 4c067b29 5f56147d 61e8d44a 852656dc 9ccc97c6 b7df6f15 cad5ed64 f430a99b f46a74aa"
+        },
+        "skydive/interrupt-and-steer": {
+          "h": "348bb51c6660f9d7",
+          "s": "02a31bf1 0bc9e68d 166f2604 1a9d427a 1e2145f1 4c90e60a 4e5aed6e 57dc6bae 734244d5 7a9e23f3 88c4391f 8bdae1a0 8cb9aa35 9bd3b886 9ccc97c6 ac238524 be13f7f1 d3f15701 e616403d f4a3b9a8 fee683ee"
+        },
+        "skydive/try-it-yourself": {
+          "h": "9351c7a3439f7e91",
+          "s": "4ddaece0 9ccc97c6 b648c4d0 b792aef9 b91ee090 bb75a2ce fcba5369"
+        }
+      }
+    },
+    "system-cards": {
+      "items": {
+        "https://deploymentsafety.openai.com/gpt-6-1-terra/alignment-and-monitorability-for-skydive": {
+          "h": "7fcaf7559fd78b43",
+          "s": "7fcaf755"
+        },
+        "https://deploymentsafety.openai.com/gpt-6-1-terra/introducing-skydive": {
+          "h": "eac7551e827ea679",
+          "s": "eac7551e"
+        },
+        "https://deploymentsafety.openai.com/gpt-6-1-terra/preparedness-for-skydive": {
+          "h": "c2f06878f2074c5e",
+          "s": "c2f06878"
+        },
+        "https://deploymentsafety.openai.com/gpt-6-1-terra/robustness-for-skydive": {
+          "h": "6725999b9475ea78",
+          "s": "6725999b"
+        },
+        "https://deploymentsafety.openai.com/gpt-6-1-terra/safeguards-for-skydive": {
+          "h": "7835edae22305d57",
+          "s": "7835edae"
+        },
+        "https://deploymentsafety.openai.com/gpt-6-1-terra/skydive": {
+          "h": "233829aa2007997a",
+          "s": "233829aa"
+        }
+      }
+    }
+  },
+  "version": 1
+}

@@ -1,0 +1,1 @@
+This branch is written by the Parity workflow. state.json is the watcher's last seen state (hashes only); inbox/ holds every feature record it delivered. Do not edit by hand; see docs/PARITY.md on main.
