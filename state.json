@@ -200,7 +200,12 @@
       }
     },
     "openai-release-notes": {
-      "items": {}
+      "items": {
+        "https://openai.com/products/release-notes#CL-20261214-CODE-671": {
+          "h": "550359817ac0d060",
+          "s": "1509226f 191fa306 198b6d06 3dd78b6a 425157be 4814f962 98d69de5 9c8ec007 9dd8293f a3bad9a8 d2935180 d3bbbb20 f887e2f2"
+        }
+      }
     },
     "skydive-docs": {
       "items": {

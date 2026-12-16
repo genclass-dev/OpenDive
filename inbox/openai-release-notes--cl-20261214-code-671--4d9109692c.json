@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "openai-release-notes--cl-20261214-code-671--4d9109692c",
+  "title": "Skydive in the ChatGPT desktop app for Mac",
+  "date": "2026-12-14",
+  "detected_at": "2026-12-16T18:24:09Z",
+  "change": "new",
+  "source": "openai-release-notes",
+  "source_name": "the OpenAI product release notes feed",
+  "source_url": "https://openai.com/products/release-notes#CL-20261214-CODE-671",
+  "summary": "A new item dated 2026-12-14 appeared in the OpenAI product release notes feed. It mentions skydive 8 times. It appears to be about voice input, stopping or steering a running task, speed, permissions, macOS and availability or plans. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "Skydive in the ChatGPT desktop app for Mac Use Skydive to control your Mac by voice or text and steer ChatGPT as it works. With Skydive, you can ask ChatGPT to show you how to do something on your Mac or do it for you. For example, while you're working on a presentation,...",
+  "topics": [
+    "voice input",
+    "stopping or steering a running task",
+    "speed",
+    "permissions",
+    "macOS",
+    "availability or plans"
+  ],
+  "content_hash": "550359817ac0d060"
+}
