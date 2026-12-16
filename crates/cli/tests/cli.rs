@@ -513,6 +513,31 @@ fn bench_with_a_missing_key_runs_the_floor_and_then_fails_with_exit_code_2() {
     assert!(ran.out.contains("\"floor\""), "{ran:?}");
 }
 
+// ---- Saving a key ----
+
+#[test]
+fn a_key_pasted_twice_is_refused_and_nothing_is_saved() {
+    let home = Home::new();
+    let one = "sk-made-up-0123456789abcdefghij";
+    let ran = home.save_key("openai", &format!("{one}{one}"));
+    assert_eq!(ran.code, Some(1), "{ran:?}");
+    assert!(ran.err.contains("two keys"), "{ran:?}");
+    assert!(ran.err.contains("Nothing was saved"), "{ran:?}");
+    assert!(
+        !ran.err.contains("made-up"),
+        "the key is never repeated: {ran:?}"
+    );
+    assert!(home.run(&["key", "list"]).out.contains("No saved keys"));
+
+    // Pasted once, it is saved, and the answer says how long it was.
+    let ran = home.save_key("openai", one);
+    assert_eq!(ran.code, Some(0), "{ran:?}");
+    assert!(
+        ran.out.contains("(31 characters, readable only by you)"),
+        "{ran:?}"
+    );
+}
+
 // ---- Speaking a task ----
 
 #[test]

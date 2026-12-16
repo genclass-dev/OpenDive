@@ -250,13 +250,21 @@ pub fn key_cmd(cmd: KeyCmd, ui: Ui) -> i32 {
                 eprintln!("{} no key given", ui.bad());
                 return 1;
             }
+            if let Some(why) = key_looks_wrong(key) {
+                eprintln!(
+                    "{} {why} Nothing was saved. Run the command again, paste the key once and press Enter.",
+                    ui.bad()
+                );
+                return 1;
+            }
             let before = default_service();
             match keys::set(svc.name(), key) {
                 Ok(()) => {
                     println!(
-                        "{} saved the key for {} (readable only by you)",
+                        "{} saved the key for {} ({} characters, readable only by you)",
                         ui.ok(),
-                        svc.name()
+                        svc.name(),
+                        key.chars().count()
                     );
                     if let Some(line) = default_line(svc, before, default_service()) {
                         println!("{line}");
@@ -534,9 +542,56 @@ pub fn finish_auto_update(pending: Option<PendingUpdate>, ui: Ui) {
     }
 }
 
+/// A reason to refuse what was pasted, when it cannot be one key.
+///
+/// The key is not shown while it is pasted, so a second paste "to be sure" is easy to make;
+/// it gives two keys in a row, which the service refuses with a message about a wrong key.
+fn key_looks_wrong(key: &str) -> Option<String> {
+    let n = key.chars().count();
+    if key.chars().any(char::is_whitespace) {
+        return Some(format!(
+            "What was pasted has a space or a line break in it ({n} characters), so it is not one key."
+        ));
+    }
+    // A key that starts again inside itself: the same key twice, or a cut-off paste and
+    // then a whole one.
+    let head: String = key.chars().take(8).collect();
+    if n >= 24 && key[head.len()..].contains(&head) {
+        return Some(format!(
+            "That looks like two keys pasted one after the other ({n} characters)."
+        ));
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_key_pasted_twice_or_with_a_break_in_it_is_refused() {
+        let one = "sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
+        assert_eq!(key_looks_wrong(one), None);
+        // Twice in a row, and a cut-off paste followed by a whole one.
+        let twice = format!("{one}{one}");
+        assert!(key_looks_wrong(&twice).unwrap().contains("two keys"));
+        let cut = format!("{}{one}", &one[..20]);
+        let why = key_looks_wrong(&cut).unwrap();
+        assert!(
+            why.contains("two keys") && why.contains("64 characters"),
+            "{why}"
+        );
+        // A line break or a space in the middle.
+        assert!(key_looks_wrong("sk-abc\ndef")
+            .unwrap()
+            .contains("line break"));
+        assert!(key_looks_wrong("sk-abc def").is_some());
+        // Short keys and keys with no prefix are left alone.
+        assert_eq!(key_looks_wrong("abc"), None);
+        assert_eq!(key_looks_wrong("9f3c1a7e5b2d8064c1e7a39b5d2f8046"), None);
+        // The reason never repeats the key.
+        assert!(!key_looks_wrong(&twice).unwrap().contains("AbCd"));
+    }
 
     #[test]
     fn saving_a_key_says_which_service_is_the_default_when_that_changed() {
