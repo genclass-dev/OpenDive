@@ -94,6 +94,8 @@ pub use scene::OverlayEvent;
 pub type EventSink = Arc<dyn Fn(OverlayEvent) + Send + Sync>;
 
 /// What travels from `send` to the UI thread.
+// A system with no overlay queues these and never reads them.
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 pub(crate) enum Msg {
     Cmd(OverlayCmd),
     /// The overlay was dropped: close its windows.
@@ -101,6 +103,7 @@ pub(crate) enum Msg {
 }
 
 /// State shared between the callers of `send` and the UI thread.
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 pub(crate) struct Shared {
     /// Tells this overlay's windows apart from another instance's on the main thread.
     #[cfg(target_os = "macos")]
@@ -114,6 +117,7 @@ pub(crate) struct Shared {
     pub(crate) sys: sys::Handle,
 }
 
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 impl Shared {
     /// Take everything queued so far.
     pub(crate) fn take(&self) -> Vec<Msg> {

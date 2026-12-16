@@ -29,6 +29,8 @@ impl Drop for Mic {
 }
 
 /// Turns what a device delivers (any rate, any channel count) into mono at [`SAMPLE_RATE`].
+// Only the systems with a microphone use it; the tests use it everywhere.
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 struct Feed {
     channels: usize,
     resampler: Resampler,
@@ -37,6 +39,7 @@ struct Feed {
     on_audio: OnAudio,
 }
 
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 impl Feed {
     fn new(rate: u32, channels: usize, on_audio: OnAudio) -> Self {
         Self {
@@ -70,6 +73,7 @@ impl Feed {
     }
 }
 
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 fn from_f32(x: f32) -> i16 {
     (x.clamp(-1.0, 1.0) * 32767.0) as i16
 }
