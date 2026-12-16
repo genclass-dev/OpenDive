@@ -1,0 +1,16 @@
+# Rasterises OpenDive's icon sources (the SVG files next to this file) to PNG.
+# A separate, tiny project so the app itself carries no image tooling. Run from crates/app:
+#   cargo run --manifest-path tools/icongen/Cargo.toml --release
+# then: cargo tauri icon tools/icongen/out/app-icon.png -o icons
+[package]
+name = "opendive-icongen"
+version = "0.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+resvg = { version = "0.50", default-features = false }
+
+# Not a member of the OpenDive workspace.
+[workspace]

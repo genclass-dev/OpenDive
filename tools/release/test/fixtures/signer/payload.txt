@@ -1,0 +1,1 @@
+A small file signed by the bundler's own signer (cargo tauri signer sign), for the test of updaterSignatureProblem.

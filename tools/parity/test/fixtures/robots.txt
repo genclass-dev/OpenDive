@@ -1,0 +1,13 @@
+# comment line
+User-agent: badbot
+Disallow: /
+
+User-agent: *
+Crawl-delay: 2
+Disallow: /private/
+Disallow: /c/*.rss
+Disallow: /search
+Allow: /private/open/
+Disallow: /*.json$
+
+Sitemap: https://docs.example.test/sitemap.xml

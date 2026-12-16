@@ -1,0 +1,51 @@
+[package]
+name = "opendive-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "OpenDive's desktop app: the prompt bar, the tray item, settings and first-run setup."
+default-run = "opendive-app"
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+opendive-core.workspace = true
+opendive-model.workspace = true
+opendive-runtime.workspace = true
+opendive-voice.workspace = true
+opendive-overlay.workspace = true
+# The fake desktop behind the developer switch OPENDIVE_FAKE=1 (no real screen is touched).
+opendive-bench.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["process"] }
+parking_lot.workspace = true
+# macos-private-api: a transparent webview window on macOS needs WebKit's private
+# drawsBackground switch; without it the bar would sit on an opaque rectangle.
+tauri = { version = "2.13", features = ["tray-icon", "image-png", "macos-private-api"] }
+tauri-plugin-global-shortcut = "2.4"
+tauri-plugin-autostart = "2.7"
+# TLS from the operating system, like the model crate: no C or assembly is compiled.
+tauri-plugin-updater = { version = "2.14", default-features = false, features = ["native-tls", "system-proxy", "zip"] }
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "http2", "system-proxy", "multipart", "json"] }
+semver = "1"
+base64 = "0.23"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "NSApplication",
+  "NSResponder",
+  "NSRunningApplication",
+  "NSWorkspace",
+  "libc",
+] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "net", "process"] }

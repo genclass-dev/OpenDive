@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+  <title>Example channel</title>
+  <entry>
+    <id>yt:video:AAAAAAAAAAA</id>
+    <title>Meet Skydive</title>
+    <link rel="alternate" href="https://video.example.test/watch?v=AAAAAAAAAAA"/>
+    <published>2026-12-14T19:31:56+00:00</published>
+    <updated>2026-12-15T02:00:00+00:00</updated>
+    <media:group><media:description>A short film about handing a task to your computer.</media:description></media:group>
+  </entry>
+  <entry>
+    <id>yt:video:BBBBBBBBBBB</id>
+    <title>Developer day recap</title>
+    <link rel="alternate" href="https://video.example.test/watch?v=BBBBBBBBBBB"/>
+    <published>2026-12-10T10:00:00+00:00</published>
+  </entry>
+</feed>

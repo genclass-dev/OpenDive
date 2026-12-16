@@ -1,0 +1,11 @@
+[package]
+name = "opendive-bench"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+opendive-core.workspace = true
+serde.workspace = true
+tokio.workspace = true

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en" class="follows-system loading">
+<head>
+  <meta charset="utf-8">
+  <title>OpenDive Settings</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/settings.css">
+  <script type="module" src="js/settings.js"></script>
+</head>
+<body class="settings">
+  <nav class="sidebar" aria-label="Settings">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.835 4.979A8 8 0 1 1 8.165 4.979"/><circle cx="12" cy="4" r="2.6"/></svg>
+      OpenDive
+    </div>
+    <div role="tablist" aria-orientation="vertical" id="tabs">
+      <button class="tab" role="tab" id="tab-general" aria-controls="general" aria-selected="true">General</button>
+      <button class="tab" role="tab" id="tab-model" aria-controls="model" aria-selected="false" tabindex="-1">Model</button>
+      <button class="tab" role="tab" id="tab-speed" aria-controls="speed" aria-selected="false" tabindex="-1">Speed</button>
+      <button class="tab" role="tab" id="tab-safety" aria-controls="safety" aria-selected="false" tabindex="-1">Safety</button>
+      <button class="tab" role="tab" id="tab-voice" aria-controls="voice" aria-selected="false" tabindex="-1">Voice</button>
+      <button class="tab" role="tab" id="tab-instructions" aria-controls="instructions" aria-selected="false" tabindex="-1">Instructions</button>
+      <button class="tab" role="tab" id="tab-permissions" aria-controls="permissions" aria-selected="false" tabindex="-1">Permissions</button>
+    </div>
+    <div class="saved" id="saved" role="status" aria-live="polite"></div>
+  </nav>
+
+  <main class="pane">
+    <section id="general" role="tabpanel" aria-labelledby="tab-general">
+      <h1>General</h1>
+      <div class="group">
+        <div class="row">
+          <div><div class="label" id="l-hotkey">Shortcut</div><div class="hint" id="hotkey-hint">Opens the bar from anywhere.</div></div>
+          <div class="control"><button class="btn recorder" id="hotkey" aria-labelledby="l-hotkey hotkey"></button></div>
+        </div>
+        <div class="row">
+          <div><label class="label" for="login">Open at login</label><div class="hint">OpenDive waits in the background until you call it.</div></div>
+          <div class="control"><input class="switch" type="checkbox" role="switch" id="login"></div>
+        </div>
+      </div>
+      <div class="group">
+        <div class="row">
+          <div><label class="label" for="auto-update">Update automatically</label><div class="hint" id="update-line">New versions install while OpenDive is idle.</div></div>
+          <div class="control"><input class="switch" type="checkbox" role="switch" id="auto-update"></div>
+        </div>
+        <div class="row">
+          <div><div class="label">Version</div><div class="hint" id="version"></div></div>
+          <div class="control"><button class="btn" id="check-update">Check now</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="model" role="tabpanel" aria-labelledby="tab-model" hidden>
+      <h1>Model</h1>
+      <div id="model-form"></div>
+    </section>
+
+    <section id="speed" role="tabpanel" aria-labelledby="tab-speed" hidden>
+      <h1>Speed</h1>
+      <div class="group">
+        <div class="row">
+          <div><div class="label" id="l-speed">Pace</div><div class="hint" id="speed-hint"></div></div>
+          <div class="control">
+            <div class="seg" role="radiogroup" aria-labelledby="l-speed" data-setting="speed">
+              <label><input type="radio" name="speed" value="default"><span>Default</span></label>
+              <label><input type="radio" name="speed" value="fastest"><span>Fastest</span></label>
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <div><div class="label" id="l-pointer">Pointer</div><div class="hint" id="pointer-hint"></div></div>
+          <div class="control">
+            <div class="seg" role="radiogroup" aria-labelledby="l-pointer" data-setting="pointer">
+              <label><input type="radio" name="pointer" value="careful"><span>Careful</span></label>
+              <label><input type="radio" name="pointer" value="normal"><span>Normal</span></label>
+              <label><input type="radio" name="pointer" value="quick"><span>Quick</span></label>
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <div><div class="label" id="l-vision">Screenshots</div><div class="hint" id="vision-hint"></div></div>
+          <div class="control">
+            <div class="seg" role="radiogroup" aria-labelledby="l-vision" data-setting="vision">
+              <label><input type="radio" name="vision" value="off"><span>Off</span></label>
+              <label><input type="radio" name="vision" value="auto"><span>Auto</span></label>
+              <label><input type="radio" name="vision" value="always"><span>Always</span></label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="safety" role="tabpanel" aria-labelledby="tab-safety" hidden>
+      <h1>Safety</h1>
+      <div class="group">
+        <div class="row">
+          <div><label class="label" for="review">Ask before sending, deleting or running commands</label><div class="hint">OpenDive pauses and shows what it is about to do.</div></div>
+          <div class="control"><input class="switch" type="checkbox" role="switch" id="review"></div>
+        </div>
+        <div class="row">
+          <div><label class="label" for="review-seconds">Countdown</label><div class="hint">Seconds before it goes ahead by itself. 0 waits for you.</div></div>
+          <div class="control"><input class="field" type="number" id="review-seconds" min="0" max="30" step="1" inputmode="numeric"></div>
+        </div>
+      </div>
+      <p class="note fixed">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 2.8 3.9v3.6c0 3.2 2.2 5.6 5.2 6.7 3-1.1 5.2-3.5 5.2-6.7V3.9L8 1.8Z"/><path d="m5.8 8 1.6 1.6 2.9-3.1"/></svg>
+        <span>Payments and system permission prompts always wait for your yes, and OpenDive never types into a password field.</span>
+      </p>
+    </section>
+
+    <section id="voice" role="tabpanel" aria-labelledby="tab-voice" hidden>
+      <h1>Voice</h1>
+      <div class="group">
+        <div class="row">
+          <div><label class="label" for="voice-enabled">Voice input</label><div class="hint">Hold the microphone button to talk, or click it to start and stop.</div></div>
+          <div class="control"><input class="switch" type="checkbox" role="switch" id="voice-enabled"></div>
+        </div>
+        <div class="row">
+          <div><div class="label" id="l-talk-hotkey">Push-to-talk</div><div class="hint" id="talk-hotkey-hint">Hold it anywhere, say what you want done, and let go.</div></div>
+          <div class="control"><button class="btn recorder" id="talk-hotkey" aria-labelledby="l-talk-hotkey talk-hotkey"></button></div>
+        </div>
+        <div class="row">
+          <div><label class="label" for="voice-early">Start while you finish speaking</label><div class="hint">Asks the model as soon as your words look complete. Nothing is done until the recogniser has confirmed them.</div></div>
+          <div class="control"><input class="switch" type="checkbox" role="switch" id="voice-early"></div>
+        </div>
+        <div class="row">
+          <div><label class="label" for="voice-service">Transcription service</label><div class="hint" id="voice-line"></div></div>
+          <div class="control"><select class="field" id="voice-service"></select></div>
+        </div>
+        <div class="row">
+          <div><label class="label" for="voice-model">Transcription model</label><div class="hint">Leave empty for the service's own.</div></div>
+          <div class="control"><input class="field" type="text" id="voice-model" autocomplete="off" spellcheck="false"></div>
+        </div>
+      </div>
+      <div class="group">
+        <div class="row">
+          <div><label class="label" for="voice-speak">Speak replies</label><div class="hint">Reads what the agent says aloud with the system voice.</div></div>
+          <div class="control"><input class="switch" type="checkbox" role="switch" id="voice-speak"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="instructions" role="tabpanel" aria-labelledby="tab-instructions" hidden>
+      <h1>Instructions</h1>
+      <div class="group">
+        <div class="row stack">
+          <div><label class="label" for="instructions-text">Always keep in mind</label><div class="hint">Given to the model with every task. For example: reply in French, or never close my tabs.</div></div>
+          <div class="control"><textarea class="field" id="instructions-text" maxlength="4000" spellcheck="true"></textarea></div>
+          <div class="counter" id="instructions-count"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="permissions" role="tabpanel" aria-labelledby="tab-permissions" hidden>
+      <h1>Permissions</h1>
+      <div id="perms"></div>
+    </section>
+  </main>
+</body>
+</html>

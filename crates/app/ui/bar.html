@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>OpenDive</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/bar.css">
+  <script type="module" src="js/bar.js"></script>
+</head>
+<body class="bar">
+  <form class="panel" id="bar" data-phase="Idle" aria-label="OpenDive" autocomplete="off">
+    <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+      <path class="ring" d="M15.835 4.979A8 8 0 1 1 8.165 4.979"/>
+      <g class="orbit"><circle class="dot" cx="12" cy="4" r="2.6"/></g>
+    </svg>
+    <div class="entry">
+      <input id="task" type="text" placeholder="What should I do?" aria-label="Task" aria-describedby="status"
+             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="2000">
+      <div class="status" id="status" role="status" aria-live="polite">
+        <span id="status-text"></span>
+        <button type="button" id="status-action" hidden></button>
+      </div>
+    </div>
+    <button type="button" class="tool" id="stop" aria-label="Stop" title="Stop" hidden>
+      <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="2"/></svg>
+    </button>
+    <button type="button" class="tool" id="mic" aria-label="Speak" aria-pressed="false" title="Hold to talk, or click to start and stop">
+      <svg viewBox="0 0 18 18" aria-hidden="true">
+        <rect x="6.5" y="2" width="5" height="8.5" rx="2.5"/>
+        <path d="M3.8 8.6a5.2 5.2 0 0 0 10.4 0M9 13.8V16"/>
+      </svg>
+    </button>
+    <button type="submit" class="tool" id="send" aria-label="Start" title="Start" disabled>
+      <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 14.5v-11M4.5 8 9 3.5 13.5 8"/></svg>
+    </button>
+  </form>
+</body>
+</html>

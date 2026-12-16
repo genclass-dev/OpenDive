@@ -1,0 +1,126 @@
+# Shared first steps of every Rust job: the pinned toolchain, the agent's patch for parity runs,
+# and the build cache.
+#
+# Invariants: the toolchain version below is the one place it is written; raise it here and
+# nowhere else. A patch is applied with `git apply`, which runs nothing. The cache is only ever
+# saved when the caller says so, and callers never say so for a tree that carries a patch.
+# Inputs reach the scripts through environment variables, never through text substitution.
+name: Prepare a Rust job
+description: Installs the pinned Rust toolchain, applies a parity patch when one is named, and restores the build cache.
+
+inputs:
+  toolchain:
+    description: Rust toolchain version. Leave empty to skip Rust (for jobs that only need the patch).
+    required: false
+    default: "1.100.1"
+  targets:
+    description: Extra targets to install, separated by spaces.
+    required: false
+    default: ""
+  components:
+    description: Extra components to install, separated by spaces.
+    required: false
+    default: ""
+  patch-artifact:
+    description: Name of an artifact of this run that holds parity.patch. Empty for ordinary runs.
+    required: false
+    default: ""
+  cache:
+    description: Whether to restore the build cache ("true" or "false").
+    required: false
+    default: "true"
+  cache-key:
+    description: Extra text that keeps this job's cache apart from another job's (for example a target).
+    required: false
+    default: ""
+  cache-shared-key:
+    description: A name under which several jobs share one cache. Empty means one cache per job.
+    required: false
+    default: ""
+  save-cache:
+    description: Whether this job may save the build cache ("true" or "false").
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Install Rust ${{ inputs.toolchain }}
+      if: inputs.toolchain != ''
+      shell: bash
+      env:
+        TOOLCHAIN: ${{ inputs.toolchain }}
+        TARGETS: ${{ inputs.targets }}
+        COMPONENTS: ${{ inputs.components }}
+      run: |
+        set -euo pipefail
+        args=(toolchain install "$TOOLCHAIN" --profile minimal --no-self-update)
+        for component in $COMPONENTS; do args+=(--component "$component"); done
+        for target in $TARGETS; do args+=(--target "$target"); done
+        rustup "${args[@]}"
+        rustup default "$TOOLCHAIN"
+        rustc --version --verbose
+
+    # The HTTP client links the system's OpenSSL on Linux. The hosted image has the headers;
+    # this installs them only when they are missing (a different image, a self-hosted runner).
+    - name: OpenSSL headers (Linux)
+      if: inputs.toolchain != '' && runner.os == 'Linux'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if ! pkg-config --exists openssl 2> /dev/null; then
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends pkg-config libssl-dev
+        fi
+
+    # The desktop app's build script compiles a Windows resource file when it is checked for a
+    # Windows target, and on Linux the tool for that is llvm-rc. Ubuntu may ship it only under a
+    # versioned name, so a plain `llvm-rc` is put on the path when needed.
+    - name: Windows resource compiler for the type-checks (Linux)
+      if: inputs.toolchain != '' && runner.os == 'Linux' && contains(inputs.targets, 'windows')
+      shell: bash
+      run: |
+        set -euo pipefail
+        newest() { compgen -c | grep -E '^llvm-rc-[0-9]+$' | sort -V | tail -n 1 || true; }
+        if ! command -v llvm-rc > /dev/null 2>&1; then
+          versioned="$(newest)"
+          if [ -z "$versioned" ]; then
+            sudo apt-get update -q
+            sudo apt-get install -y -q --no-install-recommends llvm
+            versioned="$(newest)"
+          fi
+          if ! command -v llvm-rc > /dev/null 2>&1; then
+            if [ -z "$versioned" ]; then
+              echo "::error::llvm-rc is not available and could not be installed."
+              exit 1
+            fi
+            mkdir -p "$RUNNER_TEMP/bin"
+            ln -sf "$(command -v "$versioned")" "$RUNNER_TEMP/bin/llvm-rc"
+            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          fi
+        fi
+
+    - name: Fetch the parity patch
+      if: inputs.patch-artifact != ''
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ${{ inputs.patch-artifact }}
+        path: ${{ runner.temp }}/parity-patch
+
+    - name: Apply the parity patch
+      if: inputs.patch-artifact != ''
+      shell: bash
+      env:
+        PATCH_DIR: ${{ runner.temp }}/parity-patch
+      run: |
+        set -euo pipefail
+        git apply --index --whitespace=nowarn "$PATCH_DIR/parity.patch"
+        git status --short | head -n 100
+
+    - name: Restore the build cache
+      if: inputs.toolchain != '' && inputs.cache == 'true'
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        key: ${{ inputs.cache-key }}
+        shared-key: ${{ inputs.cache-shared-key }}
+        save-if: ${{ inputs.save-cache }}

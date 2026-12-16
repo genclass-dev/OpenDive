@@ -1,0 +1,12 @@
+{
+  "identifier": "default",
+  "description": "What OpenDive's own windows may call besides the app's own commands: listening for the app's events. Nothing else of Tauri's API is open to the pages.",
+  "windows": [
+    "bar",
+    "settings",
+    "onboarding"
+  ],
+  "permissions": [
+    "core:event:default"
+  ]
+}

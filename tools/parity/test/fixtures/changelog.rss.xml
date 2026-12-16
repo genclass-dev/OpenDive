@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Example changelog</title>
+    <link>https://docs.example.test/changelog</link>
+    <lastBuildDate>Tue, 15 Dec 2026 09:00:00 GMT</lastBuildDate>
+    <item><title>Skydive arrives in the desktop app</title><link>https://docs.example.test/changelog/#app-2026-12-14-skydive</link><guid>https://docs.example.test/changelog/#app-2026-12-14-skydive</guid><description>Skydive arrives in the desktop app</description><pubDate>Mon, 14 Dec 2026 00:00:00 GMT</pubDate><content:encoded># Skydive arrives in the desktop app
+
+Use [Skydive](https://docs.example.test/features/skydive) to hand a task on your Mac to the assistant by voice. Press the shortcut to start, and press Escape twice to stop a running task.</content:encoded></item>
+    <item><title>Desktop app</title><link>https://docs.example.test/changelog/#app-2026-12-10-app</link><guid>https://docs.example.test/changelog/#app-2026-12-10-app</guid><description>Desktop app</description><pubDate>Thu, 10 Dec 2026 00:00:00 GMT</pubDate><content:encoded><![CDATA[## New features
+
+- Tabs can be pinned.
+
+## Performance improvements and bug fixes
+
+- The sidebar opens faster.]]></content:encoded></item>
+    <item><title>Command line 4.2</title><link>https://docs.example.test/changelog/#release-991</link><guid isPermaLink="false">release-991</guid><description>&lt;p&gt;A maintenance release &amp;amp; nothing else.&lt;/p&gt;</description><pubDate>Tue, 08 Dec 2026 00:00:00 GMT</pubDate></item>
+  </channel>
+</rss>

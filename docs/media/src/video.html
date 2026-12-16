@@ -1,0 +1,214 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>OpenDive demo film</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  html, body { width: 1280px; height: 720px; overflow: hidden; background: #16181d; }
+  #stage { position: relative; width: 1280px; height: 720px; overflow: hidden; }
+  .scene { position: absolute; inset: 0; opacity: 0; }
+  .center { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
+  /* title */
+  .brand { display: flex; align-items: center; gap: 34px; }
+  .brand svg { width: 150px; height: 150px; }
+  .brand h1 { font-size: 150px; font-weight: 700; letter-spacing: -6px; line-height: 1; }
+  .brand h1 span { color: var(--amber); }
+  .tag { margin-top: 34px; font-size: 31px; color: var(--dim); letter-spacing: -.3px; }
+  .tag b { color: var(--ink); font-weight: 600; }
+
+  /* desktop */
+  .desk { background: #33424d; }
+  .menubar { position: absolute; left: 0; right: 0; top: 0; height: 28px; background: #232d35; color: #e9e6df; font-size: 13.5px; display: flex; align-items: center; gap: 20px; padding: 0 16px; }
+  .menubar b { font-weight: 650; }
+  .menubar .r { margin-left: auto; color: #c9c5bc; }
+  .glow { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 2px rgba(255,176,32,.95), inset 0 0 20px 2px rgba(255,176,32,.5); opacity: 0; }
+  .pill { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: #16181d; border: 1px solid #3a3f49; border-radius: 12px; padding: 9px 12px 9px 14px; font-size: 15px; color: var(--ink); box-shadow: 0 8px 22px rgba(0,0,0,.35); opacity: 0; white-space: nowrap; }
+  .pill .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--amber); }
+  .pill .stop { width: 22px; height: 22px; border-radius: 6px; background: #2b2f37; margin-left: 8px; display: flex; align-items: center; justify-content: center; }
+  .pill .stop i { width: 9px; height: 9px; border-radius: 2px; background: var(--stop); display: block; }
+  .win { position: absolute; background: #f7f5f1; border-radius: 11px; box-shadow: 0 24px 60px rgba(0,0,0,.42), 0 0 0 1px rgba(0,0,0,.25); color: #22252b; overflow: hidden; }
+  .tbar { height: 38px; background: #e6e2da; display: flex; align-items: center; padding: 0 14px; gap: 8px; font-size: 13.5px; font-weight: 600; color: #4a4e56; border-bottom: 1px solid #d3cec4; }
+  .tbar s { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .tbar s:nth-child(1) { background: #ee6a5f; } .tbar s:nth-child(2) { background: #f5bd4f; } .tbar s:nth-child(3) { background: #61c454; }
+  .tbar span { margin-left: 10px; }
+  .form { padding: 22px 30px; }
+  .form h4 { font-size: 21px; font-weight: 650; margin-bottom: 16px; letter-spacing: -.3px; }
+  .f { margin-bottom: 11px; }
+  .f label { display: block; font-size: 12px; color: #6b6f78; margin-bottom: 4px; font-weight: 500; }
+  .f .in { height: 34px; border: 1px solid #cfc9be; border-radius: 7px; background: #fff; display: flex; align-items: center; padding: 0 11px; font-size: 15px; }
+  .f .in.on { border-color: #ffb020; box-shadow: 0 0 0 3px rgba(255,176,32,.28); }
+  .btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+  .btn { height: 34px; padding: 0 16px; border-radius: 7px; border: 1px solid #cfc9be; background: #fff; font-size: 14px; display: flex; align-items: center; font-weight: 500; }
+  .btn.pri { background: #22252b; color: #fff; border-color: #22252b; }
+  .btn.hit { background: #ffb020; color: #16181d; border-color: #ffb020; }
+  .saved { position: absolute; left: 30px; bottom: 26px; font-size: 14px; color: #1f8a4c; font-weight: 600; opacity: 0; }
+  .ring { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 3px solid #ffb020; box-shadow: 0 0 0 1.5px #16181d, inset 0 0 0 1.5px #16181d; opacity: 0; }
+  .rip { position: absolute; border-radius: 50%; border: 2px solid #ffb020; opacity: 0; }
+  .caption { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); background: #16181d; border: 1px solid #3a3f49; border-radius: 12px; padding: 11px 18px; font-size: 17px; color: var(--ink); opacity: 0; white-space: nowrap; box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+  .bar { position: absolute; left: 50%; bottom: 30px; width: 900px; margin-left: -450px; min-height: 56px; background: #16181d; border: 1px solid #3a3f49; border-radius: 14px; display: flex; align-items: center; padding: 14px 16px; gap: 12px; font-size: 16.5px; line-height: 1.4; color: var(--ink); box-shadow: 0 12px 30px rgba(0,0,0,.4); opacity: 0; }
+  .bar .txt { flex: 1; }
+  .bar svg { width: 24px; height: 24px; flex: none; }
+  .bar .ph { color: #7d828c; }
+  .bar .caret { display: inline-block; width: 2px; height: 20px; background: var(--amber); margin-left: 2px; vertical-align: -4px; }
+  .bar kbd { margin-left: auto; font-family: var(--sans); font-size: 12.5px; color: var(--dim); border: 1px solid #3a3f49; border-radius: 6px; padding: 3px 7px; flex: none; }
+
+  /* side panel */
+  .panel { position: absolute; right: 30px; top: 96px; width: 450px; height: 500px; background: #16181d; border: 1px solid #3a3f49; border-radius: 14px; padding: 18px 18px; box-shadow: 0 18px 44px rgba(0,0,0,.4); }
+  .panel h5 { font-size: 12.5px; font-weight: 600; color: var(--dim); letter-spacing: .5px; }
+  .clock { font-family: var(--mono); font-size: 56px; font-weight: 600; letter-spacing: -2px; margin: 4px 0 2px; color: var(--ink); }
+  .clock small { font-size: 24px; color: var(--dim); margin-left: 6px; letter-spacing: 0; }
+  .mode { font-size: 13.5px; color: var(--amber); font-weight: 600; height: 18px; }
+  .lines { margin-top: 16px; border-top: 1px solid #2b2f37; padding-top: 12px; font-family: var(--mono); font-size: 12.5px; line-height: 1; }
+  .ln { display: flex; align-items: center; height: 29px; opacity: 0; white-space: nowrap; }
+  .ln .tx { flex: 1; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+  .ln .tx b { color: var(--amber); font-weight: 500; }
+  .ln .st { width: 70px; text-align: right; color: var(--dim); flex: none; }
+  .ln .st u { color: var(--green); text-decoration: none; margin-right: 6px; }
+  .ln .st em { color: var(--stop); font-style: normal; margin-right: 6px; }
+  .ln.note .tx { color: var(--dim); font-family: var(--sans); font-size: 13px; }
+  .ln.note .st { display: none; }
+  .think { font-family: var(--sans); font-size: 13.5px; color: var(--dim); height: 22px; opacity: 0; }
+  .foot { position: absolute; left: 18px; right: 18px; bottom: 16px; font-size: 13px; color: var(--dim); line-height: 1.5; }
+  .foot b { color: var(--ink); font-weight: 600; }
+  .sub { position: absolute; left: 60px; bottom: 34px; font-size: 14px; color: #c9c5bc; opacity: 0; }
+
+  /* editor */
+  .menu2 { display: flex; gap: 2px; padding: 5px 8px; border-bottom: 1px solid #dcd7cd; font-size: 14px; font-weight: 500; }
+  .menu2 div { padding: 4px 10px; border-radius: 6px; }
+  .menu2 div.on { background: #ffb020; }
+  .drop { position: absolute; left: 8px; top: 76px; width: 170px; background: #fff; border: 1px solid #d2cdc3; border-radius: 8px; padding: 5px; box-shadow: 0 10px 26px rgba(0,0,0,.2); font-size: 14px; opacity: 0; }
+  .drop div { padding: 6px 10px; border-radius: 5px; }
+  .drop div.on { background: #ffe2a8; }
+  .doc { padding: 26px 34px; font-size: 15px; line-height: 1.75; color: #555a63; }
+  .doc h4 { font-size: 24px; color: #22252b; letter-spacing: -.4px; margin-bottom: 8px; }
+  .sheet { position: absolute; left: 110px; top: 110px; width: 480px; background: #fbfaf7; border: 1px solid #cfc9be; border-radius: 11px; box-shadow: 0 22px 50px rgba(0,0,0,.34); padding: 20px 22px; opacity: 0; }
+  .sheet h4 { font-size: 17px; margin-bottom: 14px; }
+  .dim { position: absolute; inset: 38px 0 0 0; background: rgba(30,32,38,.28); opacity: 0; }
+
+  /* cards */
+  .h { font-size: 46px; font-weight: 700; letter-spacing: -1.4px; margin-bottom: 40px; }
+  .h span { color: var(--amber); }
+  .cards { display: flex; gap: 22px; }
+  .card { width: 350px; height: 276px; background: #20232a; border: 1px solid #3a3f49; border-radius: 14px; padding: 24px; opacity: 0; }
+  .card h3 { font-size: 23px; font-weight: 650; letter-spacing: -.4px; margin-bottom: 10px; }
+  .card p { font-size: 16.5px; color: var(--dim); line-height: 1.5; }
+  .card .ic { height: 62px; margin-bottom: 18px; display: flex; align-items: center; gap: 10px; }
+  .key { border: 1.5px solid #5a606c; border-radius: 8px; padding: 9px 14px; font-size: 17px; font-weight: 600; color: var(--ink); }
+  .rev { background: #16181d; border: 1px solid #3a3f49; border-radius: 10px; padding: 9px 12px; font-size: 14px; display: flex; align-items: center; gap: 10px; }
+  .rev .a { background: var(--amber); color: #16181d; border-radius: 6px; padding: 4px 10px; font-weight: 650; }
+  .rev .c { color: var(--dim); }
+  .hand { width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--ink); position: relative; }
+  .hand:after { content: ""; position: absolute; left: 60px; top: 8px; width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--amber); opacity: .45; }
+
+  /* models */
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; width: 1010px; justify-content: center; margin-bottom: 40px; }
+  .chip { border: 1px solid #3a3f49; background: #20232a; border-radius: 9px; padding: 9px 15px; font-size: 18px; color: var(--ink); opacity: 0; }
+  .bars { width: 900px; }
+  .brow { display: flex; align-items: center; height: 46px; font-size: 17px; opacity: 0; }
+  .brow .n { width: 330px; color: var(--ink); }
+  .brow .n small { color: var(--dim); font-size: 14px; margin-left: 6px; }
+  .brow .t { flex: 1; height: 16px; background: #20232a; border-radius: 4px; overflow: hidden; }
+  .brow .t i { display: block; height: 100%; background: var(--amber); border-radius: 4px; width: 0; }
+  .brow .v { width: 110px; text-align: right; font-family: var(--mono); color: var(--ink); }
+  .fine { margin-top: 22px; font-size: 14.5px; color: var(--dim); opacity: 0; }
+
+  /* end */
+  .term { background: #0f1115; border: 1px solid #3a3f49; border-radius: 12px; padding: 20px 26px; font-family: var(--mono); font-size: 23px; color: var(--ink); margin: 34px 0 30px; white-space: nowrap; }
+  .term i { color: var(--amber); font-style: normal; }
+  .url { font-size: 27px; color: var(--ink); font-weight: 600; letter-spacing: -.3px; }
+  .meta { margin-top: 12px; font-size: 18px; color: var(--dim); }
+</style>
+<div id="stage">
+  <!-- 0 title -->
+  <div class="scene center" id="s0">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none"><path id="arc" d="M15.835 4.979A8 8 0 1 1 8.165 4.979" stroke="#FFB020" stroke-width="2.4" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/><circle id="dot0" cx="12" cy="4" r="2.6" fill="#FFB020" opacity="0"/></svg>
+      <h1 id="word">Open<span>Dive</span></h1>
+    </div>
+    <div class="tag" id="tag0"><b>Open-source real-time computer control.</b> Any model. macOS and Windows.</div>
+  </div>
+
+  <!-- 1 form -->
+  <div class="scene desk" id="s1">
+    <div class="menubar"><b>Contacts</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span class="r">Tue 10:24</span></div>
+    <div class="win" id="w1" style="left:60px;top:96px;width:700px;height:500px">
+      <div class="tbar"><s></s><s></s><s></s><span>New contact</span></div>
+      <div class="form">
+        <h4>New contact</h4>
+        <div class="f"><label>First name</label><div class="in" id="f1"></div></div>
+        <div class="f"><label>Last name</label><div class="in" id="f2"></div></div>
+        <div class="f"><label>Email</label><div class="in" id="f3"></div></div>
+        <div class="f"><label>City</label><div class="in" id="f4"></div></div>
+        <div class="f"><label>Phone</label><div class="in" id="f5"></div></div>
+        <div class="btns"><div class="btn" id="f6">Cancel</div><div class="btn pri" id="f7">Save contact</div></div>
+      </div>
+      <div class="saved" id="saved1">Contact saved</div>
+    </div>
+    <div class="panel" id="p1"></div>
+    <div class="glow" id="g1"></div>
+    <div class="pill" id="pill1"><span class="dot"></span><span class="lbl">Working</span><span class="stop"><i></i></span></div>
+    <div class="rip" id="rip1"></div>
+    <div class="ring" id="ring1"></div>
+    <div class="caption" id="cap1"></div>
+    <div class="bar" id="bar1"></div>
+    <div class="sub" id="sub1">Practice desktop. A real run, replayed from its recorded event times.</div>
+  </div>
+
+  <!-- 2 export -->
+  <div class="scene desk" id="s2">
+    <div class="menubar"><b>Editor</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span class="r">Tue 10:25</span></div>
+    <div class="win" id="w2" style="left:60px;top:96px;width:700px;height:500px">
+      <div class="tbar"><s></s><s></s><s></s><span id="t2">Untitled</span></div>
+      <div class="menu2"><div id="m1">File</div><div>Edit</div><div>View</div></div>
+      <div class="doc"><h4>Quarterly report</h4>Revenue grew in every region this quarter, led by the new self-serve plan.<br>Support volume fell after the onboarding rewrite shipped in week six.<br>Next quarter the team will focus on the two largest accounts.</div>
+      <div class="drop" id="drop2"><div>New</div><div>Open…</div><div>Save</div><div id="mexp">Export…</div><div>Print…</div></div>
+      <div class="dim" id="dim2"></div>
+      <div class="sheet" id="sheet2">
+        <h4>Export</h4>
+        <div class="f"><label>File name</label><div class="in" id="e5"></div></div>
+        <div class="f"><label>Format</label><div class="in" id="e6">PDF</div></div>
+        <div class="btns"><div class="btn" id="e7">Cancel</div><div class="btn pri" id="e8">Save</div></div>
+      </div>
+      <div class="saved" id="saved2">Exported report-final.pdf</div>
+    </div>
+    <div class="panel" id="p2"></div>
+    <div class="glow" id="g2"></div>
+    <div class="pill" id="pill2"><span class="dot"></span><span class="lbl">Working</span><span class="stop"><i></i></span></div>
+    <div class="rip" id="rip2"></div>
+    <div class="ring" id="ring2"></div>
+    <div class="caption" id="cap2"></div>
+    <div class="bar" id="bar2"></div>
+    <div class="sub" id="sub2">Practice desktop. A real run, replayed from its recorded event times.</div>
+  </div>
+
+  <!-- 3 safety -->
+  <div class="scene center" id="s3">
+    <div class="h">You stay <span>in control</span></div>
+    <div class="cards">
+      <div class="card" id="c1"><div class="ic"><div class="hand"></div></div><h3>Your input always wins</h3><p>Touch the mouse or keyboard and OpenDive pauses, then picks up from the screen it finds.</p></div>
+      <div class="card" id="c2"><div class="ic"><div class="rev"><span>Send this message?</span><span class="a">Approve</span><span class="c">Cancel</span></div></div><h3>It pauses before risky steps</h3><p>Sending, deleting and terminal commands are shown first, with a countdown. Paying waits for your yes. Passwords are never typed.</p></div>
+      <div class="card" id="c3"><div class="ic"><span class="key">esc</span><span class="key">esc</span></div><h3>Escape twice stops it</h3><p>Or press the stop button. Enforced in code on your machine, not left to the model.</p></div>
+    </div>
+  </div>
+
+  <!-- 4 models -->
+  <div class="scene center" id="s4">
+    <div class="h" style="margin-bottom:26px">Works with <span>any model</span></div>
+    <div class="chips" id="chips"></div>
+    <div class="bars" id="bars"></div>
+    <div class="fine" id="fine4"></div>
+  </div>
+
+  <!-- 5 end -->
+  <div class="scene center" id="s5">
+    <div class="brand" style="transform:scale(.62);margin-bottom:-26px">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M15.835 4.979A8 8 0 1 1 8.165 4.979" stroke="#FFB020" stroke-width="2.4"/><circle cx="12" cy="4" r="2.6" fill="#FFB020"/></svg>
+      <h1>Open<span>Dive</span></h1>
+    </div>
+    <div class="term" id="term5"></div>
+    <div class="url">github.com/genclass-dev/OpenDive</div>
+    <div class="meta">Open source, MIT. macOS and Windows.</div>
+  </div>
+</div>
+<script src="runs.js"></script>
+<script src="video.js"></script>

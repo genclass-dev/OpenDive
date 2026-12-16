@@ -1,0 +1,14 @@
+:root {
+  --graphite: #16181d;
+  --raised: #20232a;
+  --edge: #3a3f49;
+  --ink: #f4f1ea;
+  --dim: #a9adb6;
+  --amber: #ffb020;
+  --stop: #ff5a4f;
+  --green: #5fd38d;
+  --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --sans: -apple-system, "SF Pro Display", "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--graphite); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }

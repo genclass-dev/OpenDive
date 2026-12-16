@@ -1,0 +1,28 @@
+[package]
+name = "opendive-runtime"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "OpenDive's shared runtime: settings, speed tiers, key storage and the wiring of screen, model and overlay."
+
+[dependencies]
+opendive-core.workspace = true
+opendive-model.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+parking_lot.workspace = true
+toml = "1.2.3"
+sha2 = "0.11.3"
+tokio-util.workspace = true
+flate2 = "1.1.11"
+tar = "0.4.47"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["native-tls", "http2", "system-proxy"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+opendive-mac.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+opendive-win.workspace = true

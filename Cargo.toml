@@ -1,0 +1,36 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/model", "crates/mac", "crates/win", "crates/overlay", "crates/cli", "crates/bench", "crates/runtime", "crates/voice", "crates/app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/genclass-dev/OpenDive"
+rust-version = "1.92"
+
+[workspace.dependencies]
+opendive-core = { path = "crates/core" }
+opendive-model = { path = "crates/model" }
+opendive-mac = { path = "crates/mac" }
+opendive-win = { path = "crates/win" }
+opendive-overlay = { path = "crates/overlay" }
+opendive-bench = { path = "crates/bench" }
+opendive-runtime = { path = "crates/runtime" }
+opendive-voice = { path = "crates/voice" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "net"] }
+tokio-util = "0.7"
+async-trait = "0.1"
+parking_lot = "0.12"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+debug = 1
+
+[profile.dev]
+opt-level = 1

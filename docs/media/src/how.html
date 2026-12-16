@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+<style>
+  body { width: 900px; height: 470px; padding: 28px 30px; }
+  h2 { font-size: 15px; font-weight: 600; color: var(--dim); letter-spacing: .2px; margin-bottom: 18px; }
+  .flow { display: grid; grid-template-columns: 250px 34px 250px 34px 250px; align-items: stretch; }
+  .card { background: var(--raised); border: 1px solid var(--edge); border-radius: 12px; padding: 14px 14px 12px; height: 330px; position: relative; }
+  .card h3 { font-size: 13px; font-weight: 600; color: var(--amber); margin-bottom: 4px; }
+  .card small { display: block; font-size: 12px; color: var(--dim); margin-bottom: 12px; line-height: 1.35; height: 32px; }
+  .arrow { display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 20px; }
+  pre { font-family: var(--mono); font-size: 10.6px; line-height: 1.62; color: var(--ink); white-space: pre; }
+  pre i { color: var(--dim); font-style: normal; }
+  pre b { color: var(--amber); font-weight: 500; }
+  pre u { color: var(--green); text-decoration: none; }
+  .win { background: #f3f1ec; border-radius: 8px; height: 204px; color: #23262c; font-size: 11px; overflow: hidden; position: relative; }
+  .bar { height: 22px; background: #dedad2; display: flex; align-items: center; gap: 5px; padding-left: 8px; }
+  .bar span { width: 8px; height: 8px; border-radius: 50%; background: #b9b4aa; }
+  .menu { display: flex; gap: 12px; padding: 6px 10px; border-bottom: 1px solid #dcd8cf; font-weight: 500; }
+  .menu em { font-style: normal; background: #ffb020; border-radius: 4px; padding: 0 5px; margin: 0 -5px; }
+  .drop { position: absolute; left: 8px; top: 49px; background: #fff; border: 1px solid #d2cdc3; border-radius: 6px; padding: 4px 0; width: 104px; box-shadow: 0 4px 10px rgba(0,0,0,.12); }
+  .drop div { padding: 3px 10px; }
+  .drop .hot { background: #ffe2a8; }
+  .doc { padding: 12px 14px 0 126px; line-height: 1.8; color: #6a6e77; }
+  .ptr { position: absolute; left: 64px; top: 102px; width: 20px; height: 20px; border: 2.6px solid #ffb020; border-radius: 50%; box-shadow: 0 0 0 1.5px #16181d; }
+  .foot { position: absolute; left: 14px; right: 14px; bottom: 11px; font-size: 11px; color: var(--dim); display: flex; justify-content: space-between; }
+  .foot b { color: var(--ink); font-weight: 600; }
+  .loop { margin-top: 16px; font-size: 12.5px; color: var(--dim); text-align: center; }
+  .loop b { color: var(--ink); font-weight: 600; }
+</style>
+<h2>ONE TURN</h2>
+<div class="flow">
+  <div class="card">
+    <h3>1. The screen, read as text</h3>
+    <small>Accessibility tree of the front window. Full once, then only what changed.</small>
+<pre><i>@screen seq=1 app="Editor" … full</i>
+1 mbar "File" @60,12
+2 mbar "Edit" @104,12
+3 mbar "View" @150,12
+4 area "Document" @720,480
+
+<i>@screen seq=2 … delta</i>
+<u>+</u> 5 item "New" @70,40
+<u>+</u> 6 item "Open…" @70,62
+<u>+</u> 8 item "Export…" @70,106</pre>
+    <div class="foot"><span>read <b>10 to 40 ms</b></span><span>about <b>2 kB</b></span></div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="card">
+    <h3>2. Any model, plain text</h3>
+    <small>The reply is parsed while it streams. Each line runs the moment it is complete.</small>
+<pre><b>click</b> 1                   <u>✓</u>  <i>46 ms</i>
+<b>click</b> "Export…"           <u>✓</u>  <i>62 ms</i>
+<b>type</b> field "File name"
+     "report-final" enter <u>✓</u> <i>156 ms</i>
+<b>done</b> "Exported"
+
+<i># "Export…" and "File name" did
+# not exist when the model wrote
+# those lines. Names are resolved
+# when the action runs.</i></pre>
+    <div class="foot"><span>first action <b>0.5 to 1 s</b></span><span><b>1</b> round trip</span></div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="card">
+    <h3>3. Checked, then done locally</h3>
+    <small>Safety gate first. Then real input, and a wait until the screen is still.</small>
+    <div class="win">
+      <div class="bar"><span></span><span></span><span></span></div>
+      <div class="menu"><em>File</em><div>Edit</div><div>View</div></div>
+      <div class="drop"><div>New</div><div>Open…</div><div>Save</div><div class="hot">Export…</div><div>Print…</div></div>
+      <div class="doc">Quarterly report<br>Draft 3</div>
+      <div class="ptr"></div>
+    </div>
+    <div class="foot"><span>input <b>under 10 ms</b></span><span>settle <b>40 to 150 ms</b></span></div>
+  </div>
+</div>
+<div class="loop">Result lines and the next delta go back to the model. <b>You can type, talk, or take the mouse at any moment: your input always wins.</b></div>

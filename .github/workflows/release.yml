@@ -1,0 +1,571 @@
+# Release: turns a version tag into a GitHub Release that installed copies update from.
+#
+# Starts on a pushed v* tag, or by hand (or from parity.yml) for a tag that already exists.
+# Builds the `opendive` command line program for macOS arm64, macOS Intel, Windows x64 and
+# Windows arm64, packages it, writes SHA256SUMS and the update manifest latest.json, attests
+# build provenance for every file and publishes the release. When the updater signing key is
+# configured it also builds the desktop app's installers and update bundles for the same four
+# platforms and lists the update bundles in latest.json.
+#
+# The file names and archive layouts made here are read by installed copies: the command line
+# program (crates/runtime/src/update.rs) and the desktop app's updater. tools/release/test holds
+# a copy of a release's files in exactly this shape, and both readers are tested against it, so
+# change a name or a layout here only together with those files.
+#
+# Invariants:
+# - The tag must be vMAJOR.MINOR.PATCH (optionally -prerelease) and must equal the version in
+#   Cargo.toml, or nothing is built.
+# - Runner labels and actions are pinned (actions to a commit, the version in the comment).
+# - Every job states its own permissions; only `publish` can write to the repository.
+# - Secrets reach a step only through `env`, are never printed, and key files are written to the
+#   runner's temp directory and removed. A signing step whose secrets are absent is skipped with
+#   a notice that says so; the release is then published unsigned and marked as such in
+#   latest.json.
+# - Nothing from the event payload is pasted into a script; the tag is checked against a pattern
+#   before it is used anywhere.
+# - The release is created in one step with all its files, so latest.json never points at files
+#   that are not there yet.
+#
+# What a maintainer sets once, and the manifest format, are in docs/RELEASING.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing tag to release, for example v0.1.1
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_NET_RETRY: "5"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    name: check the tag
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+      prerelease: ${{ steps.tag.outputs.prerelease }}
+      app: ${{ steps.app.outputs.build }}
+    steps:
+      - name: Resolve and check the tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_TAG" ]; then
+            tag="$INPUT_TAG"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            tag="$REF_NAME"
+          else
+            echo "::error::This workflow releases a tag; start it from a tag or give one."
+            exit 1
+          fi
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
+            echo "::error::The tag is not of the form v1.2.3 or v1.2.3-beta.1."
+            exit 1
+          fi
+          {
+            echo "tag=$tag"
+            echo "version=${tag#v}"
+            if [[ "$tag" == *-* ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: The tag must equal the version in Cargo.toml
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: node tools/release/version.mjs check "$TAG"
+      - name: Decide whether the desktop app is built
+        id: app
+        env:
+          HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          set -euo pipefail
+          if [ "$HAS_UPDATER_KEY" = "true" ] && [ -f crates/app/tauri.conf.json ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Desktop app bundles skipped::The secret TAURI_SIGNING_PRIVATE_KEY is not set (or the app crate is missing), so no desktop app update bundle is built. latest.json will list no app platforms and installed desktop apps will see no update from this release. See docs/RELEASING.md."
+          fi
+
+  build:
+    name: build opendive (${{ matrix.platform }})
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: darwin-aarch64
+            os: macos-26
+            target: aarch64-apple-darwin
+            binary: opendive
+            rustflags: ""
+          # Built on the same arm64 runner; Apple's toolchain builds both architectures.
+          - platform: darwin-x86_64
+            os: macos-26
+            target: x86_64-apple-darwin
+            binary: opendive
+            rustflags: ""
+          - platform: windows-x86_64
+            os: windows-2025
+            target: x86_64-pc-windows-msvc
+            binary: opendive.exe
+            # The C runtime is linked in, so the program runs on a clean Windows install.
+            rustflags: -C target-feature=+crt-static
+          - platform: windows-aarch64
+            os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            binary: opendive.exe
+            rustflags: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+      # A release is built from a clean target directory: no cache.
+      - uses: ./.github/actions/prepare
+        with:
+          targets: ${{ matrix.target }}
+          cache: "false"
+      - name: Build the release binary
+        env:
+          TARGET: ${{ matrix.target }}
+          RUSTFLAGS: ${{ matrix.rustflags }}
+        run: cargo build --release --locked -p opendive-cli --target "$TARGET"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: raw-${{ matrix.platform }}
+          path: target/${{ matrix.target }}/release/${{ matrix.binary }}
+          if-no-files-found: error
+          retention-days: 5
+
+  package_macos:
+    name: sign and package (macOS)
+    needs: [prepare, build]
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      signed: ${{ steps.result.outputs.signed }}
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      HAS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 != '' && secrets.MACOS_CERTIFICATE_PASSWORD != '' && secrets.MACOS_SIGNING_IDENTITY != '' }}
+      HAS_NOTARY_KEY: ${{ secrets.APPLE_API_KEY_P8 != '' && secrets.APPLE_API_KEY_ID != '' && secrets.APPLE_API_ISSUER_ID != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: raw-darwin-aarch64
+          path: work/darwin-aarch64
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: raw-darwin-x86_64
+          path: work/darwin-x86_64
+      - name: Say that macOS signing is skipped
+        if: env.HAS_CERTIFICATE != 'true'
+        run: |
+          echo "::notice title=macOS signing skipped::The secrets MACOS_CERTIFICATE_P12_BASE64, MACOS_CERTIFICATE_PASSWORD and MACOS_SIGNING_IDENTITY are not all set. The macOS programs are published without a Developer ID signature and are not notarised; macOS refuses to run a copy downloaded with a browser until the person allows it. See docs/RELEASING.md."
+      - name: Sign with the Developer ID certificate
+        if: env.HAS_CERTIFICATE == 'true'
+        env:
+          CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/release-signing.keychain-db"
+          keychain_password="$(openssl rand -hex 24)"
+          printf '%s' "$CERTIFICATE_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain" > /dev/null
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain"
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          for platform in darwin-aarch64 darwin-x86_64; do
+            chmod +x "work/$platform/opendive"
+            codesign --force --timestamp --options runtime --keychain "$keychain" --sign "$SIGNING_IDENTITY" "work/$platform/opendive"
+            codesign --verify --strict --verbose=2 "work/$platform/opendive"
+          done
+      - name: Say that notarisation is skipped
+        if: env.HAS_CERTIFICATE == 'true' && env.HAS_NOTARY_KEY != 'true'
+        run: |
+          echo "::notice title=macOS notarisation skipped::The secrets APPLE_API_KEY_P8, APPLE_API_KEY_ID and APPLE_API_ISSUER_ID are not all set. The macOS programs are signed but not notarised. See docs/RELEASING.md."
+      - name: Notarise
+        if: env.HAS_CERTIFICATE == 'true' && env.HAS_NOTARY_KEY == 'true'
+        env:
+          API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/notary-key.p8"
+          printf '%s\n' "$API_KEY_P8" > "$key"
+          # A bare program cannot carry a stapled ticket; notarising registers it with Apple, and
+          # Gatekeeper looks the ticket up online the first time the program runs. Both programs
+          # go up in one archive; their names inside it do not matter.
+          mkdir -p "$RUNNER_TEMP/notarise"
+          for platform in darwin-aarch64 darwin-x86_64; do
+            cp "work/$platform/opendive" "$RUNNER_TEMP/notarise/opendive-$platform"
+          done
+          ditto -c -k "$RUNNER_TEMP/notarise" "$RUNNER_TEMP/notarise.zip"
+          status=""
+          if xcrun notarytool submit "$RUNNER_TEMP/notarise.zip" --key "$key" --key-id "$API_KEY_ID" --issuer "$API_ISSUER_ID" --wait --timeout 30m --output-format json > "$RUNNER_TEMP/notary.json"; then
+            status="$(/usr/bin/plutil -extract status raw -o - "$RUNNER_TEMP/notary.json" || true)"
+          fi
+          rm -f "$key"
+          if [ "$status" != "Accepted" ]; then
+            echo "::error::Notarisation did not end as Accepted (status: ${status:-unknown})."
+            exit 1
+          fi
+      - name: Remove the signing keychain
+        if: always() && env.HAS_CERTIFICATE == 'true'
+        run: |
+          security delete-keychain "$RUNNER_TEMP/release-signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/notary-key.p8"
+      # The archive holds `opendive` and `LICENSE` at its root. The command line program's own
+      # update looks for a file named `opendive` in it (crates/runtime/src/update.rs).
+      - name: Package
+        env:
+          # Keeps macOS tar from adding "._" files for extended attributes.
+          COPYFILE_DISABLE: "1"
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for platform in darwin-aarch64 darwin-x86_64; do
+            chmod +x "work/$platform/opendive"
+            cp LICENSE "work/$platform/LICENSE"
+            tar -czf "dist/opendive-$VERSION-$platform.tar.gz" -C "work/$platform" opendive LICENSE
+          done
+          ls -l dist
+      - name: Record whether the programs are signed
+        id: result
+        run: echo "signed=$HAS_CERTIFICATE" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-darwin
+          path: dist/
+          if-no-files-found: error
+          retention-days: 5
+
+  package_windows:
+    name: sign and package (Windows)
+    needs: [prepare, build]
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # sign in to Azure without a stored password, only when signing is configured
+    outputs:
+      signed: ${{ steps.result.outputs.signed }}
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      HAS_SIGNING: ${{ secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_TENANT_ID != '' && secrets.AZURE_SUBSCRIPTION_ID != '' && vars.AZURE_SIGNING_ENDPOINT != '' && vars.AZURE_SIGNING_ACCOUNT != '' && vars.AZURE_SIGNING_PROFILE != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: raw-windows-x86_64
+          path: work/windows-x86_64
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: raw-windows-aarch64
+          path: work/windows-aarch64
+      - name: Say that Windows signing is skipped
+        if: env.HAS_SIGNING != 'true'
+        run: |
+          echo "::notice title=Windows signing skipped::Azure Artifact Signing is not configured (secrets AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID and variables AZURE_SIGNING_ENDPOINT, AZURE_SIGNING_ACCOUNT, AZURE_SIGNING_PROFILE). The Windows programs are published unsigned; SmartScreen warns before running a downloaded copy. See docs/RELEASING.md."
+      - name: Sign in to Azure
+        if: env.HAS_SIGNING == 'true'
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign both programs
+        if: env.HAS_SIGNING == 'true'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\work
+          files-folder-filter: exe
+          files-folder-recurse: true
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      # The archive holds `opendive.exe` and `LICENSE.txt` at its root. The command line
+      # program's own update looks for a file named `opendive.exe` in it.
+      - name: Package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          foreach ($platform in @("windows-x86_64", "windows-aarch64")) {
+            Copy-Item LICENSE "work/$platform/LICENSE.txt"
+            Compress-Archive -Path "work/$platform/opendive.exe", "work/$platform/LICENSE.txt" -DestinationPath "dist/opendive-$env:VERSION-$platform.zip"
+          }
+          Get-ChildItem dist
+      - name: Record whether the programs are signed
+        id: result
+        run: echo "signed=$HAS_SIGNING" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-windows
+          path: dist/
+          if-no-files-found: error
+          retention-days: 5
+
+  app:
+    name: desktop app bundle (${{ matrix.platform }})
+    needs: prepare
+    if: needs.prepare.outputs.app == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: darwin-aarch64
+            os: macos-26
+            target: aarch64-apple-darwin
+            bundles: app,dmg
+          # Built on the same arm64 runner; Apple's toolchain builds both architectures.
+          - platform: darwin-x86_64
+            os: macos-26
+            target: x86_64-apple-darwin
+            bundles: app,dmg
+          - platform: windows-x86_64
+            os: windows-2025
+            target: x86_64-pc-windows-msvc
+            bundles: nsis
+          - platform: windows-aarch64
+            os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            bundles: nsis
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      PLATFORM: ${{ matrix.platform }}
+      TARGET: ${{ matrix.target }}
+      BUNDLES: ${{ matrix.bundles }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+        with:
+          targets: ${{ matrix.target }}
+          cache: "false"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Write the notarisation key (macOS, when configured)
+        if: runner.os == 'macOS'
+        env:
+          API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          if [ -n "$API_KEY_P8" ]; then
+            printf '%s\n' "$API_KEY_P8" > "$RUNNER_TEMP/notary-key.p8"
+            echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/notary-key.p8" >> "$GITHUB_ENV"
+          else
+            echo "::notice title=Desktop app not notarised::APPLE_API_KEY_P8 is not set; the macOS app bundle is not notarised. See docs/RELEASING.md."
+          fi
+      # The bundler signs the update bundle with the updater key, and on macOS signs and
+      # notarises the app itself when the Apple secrets are present (it reads these variables).
+      # The version it builds, and writes into each updater signature, is the workspace version
+      # in Cargo.toml, which `prepare` checked against the tag. latest.json carries the same
+      # version, and the installed app refuses a bundle signed for another one.
+      - name: Build the bundle
+        working-directory: crates/app
+        env:
+          CI: "true"
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ runner.os == 'macOS' && secrets.MACOS_CERTIFICATE_P12_BASE64 || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && secrets.MACOS_CERTIFICATE_PASSWORD || '' }}
+          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && secrets.MACOS_SIGNING_IDENTITY || '' }}
+          APPLE_API_KEY: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY_ID || '' }}
+          APPLE_API_ISSUER: ${{ runner.os == 'macOS' && secrets.APPLE_API_ISSUER_ID || '' }}
+        run: |
+          set -euo pipefail
+          # Empty signing variables must be absent, not empty, for the bundler to skip signing.
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_API_KEY APPLE_API_ISSUER TAURI_SIGNING_PRIVATE_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then unset "$name"; fi
+          done
+          # Nothing can be notarised without a Developer ID signature, so without the certificate
+          # the notarisation variables are dropped too. The app is then signed ad hoc (the
+          # identity "-"): no certificate is involved, the signature only seals the bundle.
+          # macOS on Apple silicon can report a downloaded app with no signature at all as
+          # damaged; with the ad hoc one the person installing can allow it in System Settings.
+          if [ -z "${APPLE_CERTIFICATE:-}" ] || [ -z "${APPLE_CERTIFICATE_PASSWORD:-}" ] || [ -z "${APPLE_SIGNING_IDENTITY:-}" ]; then
+            unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_PATH
+            if [ "$RUNNER_OS" = "macOS" ]; then
+              export APPLE_SIGNING_IDENTITY="-"
+              echo "::notice title=Desktop app signed ad hoc::The macOS signing secrets are not all set. The app bundle carries an ad hoc signature only and is not notarised; macOS refuses to open a downloaded copy until the person allows it. See docs/RELEASING.md."
+            fi
+          fi
+          npx --yes @tauri-apps/cli@2.13.1 build --ci --target "$TARGET" --bundles "$BUNDLES"
+      - name: Collect the bundle under its release names
+        run: |
+          set -euo pipefail
+          one() {
+            # Prints the single file matching a pattern, or fails.
+            local matches=()
+            shopt -s nullglob
+            # The pattern is expanded here on purpose.
+            # shellcheck disable=SC2206
+            matches=($1)
+            shopt -u nullglob
+            if [ "${#matches[@]}" -ne 1 ]; then
+              echo "::error::Expected exactly one file for $1, found ${#matches[@]}." >&2
+              return 1
+            fi
+            printf '%s' "${matches[0]}"
+          }
+          bundle="target/$TARGET/release/bundle"
+          mkdir -p dist
+          case "$PLATFORM" in
+            darwin-*)
+              cp "$(one "$bundle/macos/*.app.tar.gz")" "dist/OpenDive-$VERSION-$PLATFORM.app.tar.gz"
+              cp "$(one "$bundle/macos/*.app.tar.gz.sig")" "dist/OpenDive-$VERSION-$PLATFORM.app.tar.gz.sig"
+              cp "$(one "$bundle/dmg/*.dmg")" "dist/OpenDive-$VERSION-$PLATFORM.dmg"
+              ;;
+            windows-*)
+              cp "$(one "$bundle/nsis/*-setup.exe")" "dist/OpenDive-$VERSION-$PLATFORM-setup.exe"
+              cp "$(one "$bundle/nsis/*-setup.exe.sig")" "dist/OpenDive-$VERSION-$PLATFORM-setup.exe.sig"
+              ;;
+          esac
+          ls -l dist
+      - name: Remove the notarisation key
+        if: always() && runner.os == 'macOS'
+        run: rm -f "$RUNNER_TEMP/notary-key.p8"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-app-${{ matrix.platform }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 5
+
+  publish:
+    name: publish the release
+    needs: [prepare, package_macos, package_windows, app]
+    # The command line packages are required. The desktop app bundles are added when their job
+    # ran and succeeded; a platform whose bundle failed is simply not listed in latest.json.
+    if: always() && needs.prepare.result == 'success' && needs.package_macos.result == 'success' && needs.package_windows.result == 'success'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: write # create the release and upload its files
+      id-token: write # sign the provenance attestation
+      attestations: write # store the provenance attestation
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: Write the release notes
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/releases/generate-notes" -f tag_name="$TAG" --jq .body > "$RUNNER_TEMP/notes.md"
+      - name: Say that the update manifest is not signed
+        env:
+          HAS_UPDATE_KEY: ${{ secrets.UPDATE_SIGNING_KEY != '' }}
+        run: |
+          if [ "$HAS_UPDATE_KEY" != "true" ]; then
+            echo "::notice title=Update manifest not signed::The secret UPDATE_SIGNING_KEY is not set, so latest.json.sig is not published. The files are still covered by SHA-256 checksums, the provenance attestation and, for the desktop app, the updater signature on each bundle. See docs/RELEASING.md."
+          fi
+      - name: Write latest.json and SHA256SUMS
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          MACOS_SIGNED: ${{ needs.package_macos.outputs.signed }}
+          WINDOWS_SIGNED: ${{ needs.package_windows.outputs.signed }}
+        run: |
+          set -euo pipefail
+          signed=""
+          if [ "$MACOS_SIGNED" = "true" ]; then signed="darwin-aarch64,darwin-x86_64"; fi
+          if [ "$WINDOWS_SIGNED" = "true" ]; then signed="$signed,windows-x86_64,windows-aarch64"; fi
+          # --tauri-conf: every app bundle must be signed, for this version, with the key whose
+          # public half the app from this tag trusts. If the updater secret is another key the
+          # run stops here, before anything is published that no installed app would accept.
+          node tools/release/manifest.mjs --dist dist --version "$VERSION" --repo "$GH_REPO" \
+            --pub-date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --notes-file "$RUNNER_TEMP/notes.md" \
+            --os-signed "$signed" --sign-key-env UPDATE_SIGNING_KEY --tauri-conf crates/app/tauri.conf.json
+          (cd dist && sha256sum --check --strict SHA256SUMS)
+          ls -l dist
+          cat dist/latest.json
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - name: Publish
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # A rerun for a release that already exists replaces its files.
+            gh release upload "$TAG" dist/* --clobber
+          else
+            args=(release create "$TAG" --verify-tag --title "OpenDive $VERSION" --notes-file "$RUNNER_TEMP/notes.md")
+            if [ "$PRERELEASE" = "true" ]; then args+=(--prerelease --latest=false); fi
+            gh "${args[@]}" dist/*
+          fi
+          echo "Published https://github.com/$GH_REPO/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"

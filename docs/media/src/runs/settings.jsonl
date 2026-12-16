@@ -1,0 +1,11 @@
+{"t":0.0,"e":{"Phase":"Thinking"}}
+{"t":4.5,"e":{"Say":{"who":"User","text":"Turn on Dark Mode and turn off Bluetooth"}}}
+{"t":672.7,"e":{"Phase":"Acting"}}
+{"t":717.0,"e":{"Action":{"line":"click 3","ok":true,"detail":"","ms":45}}}
+{"t":717.1,"e":{"Phase":"Acting"}}
+{"t":777.7,"e":{"Action":{"line":"click 2","ok":true,"detail":"","ms":60}}}
+{"t":1180.6,"e":{"Say":{"who":"Agent","text":"Dark Mode is on and Bluetooth is off."}}}
+{"t":1180.6,"e":{"Action":{"line":"done \"Dark Mode is on and Bluetooth is off.\"","ok":true,"detail":"","ms":0}}}
+{"t":1180.7,"e":{"Turn":{"turn":1,"snapshot_ms":13.495,"encode_ms":0.013,"observation":"full","observation_chars":221,"first_text_ms":654.776,"first_action_ms":659.174,"actions":3,"exec_ms":105.0,"turn_ms":1167.039,"input_tokens":1309,"cached_input_tokens":1306,"output_tokens":22}}}
+{"t":1180.7,"e":{"Phase":"Done"}}
+{"t":1180.7,"e":{"Finished":{"status":"Done","summary":"Dark Mode is on and Bluetooth is off.","turns":1,"actions":2,"total_ms":1180}}}

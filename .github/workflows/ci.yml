@@ -1,0 +1,277 @@
+# CI: the gate every change passes before it can merge.
+#
+# Runs on every pull request, on every push to main, in the merge queue, by hand on any branch,
+# and as a called workflow from parity.yml (which hands it an agent's patch to check).
+#
+# Invariants:
+# - Runner labels are pinned; "-latest" labels are never used, because they move.
+# - Third-party actions are pinned to a commit; the version is in the comment beside it.
+# - The token can only read the repository, and no secret is used anywhere in this file, so the
+#   code under test (which for parity runs was written by an agent) has nothing to steal.
+# - Nothing from an event payload or an input is pasted into a script; values travel through
+#   environment variables.
+# - The build cache is saved only by pushes to main, never by a pull request or a patched tree.
+# - `gate` is the one job to mark as required in branch protection; it fails unless every job
+#   it waits for succeeded. It waits for everything except `live-windows` (see that job).
+#
+# Linux covers formatting, clippy and the tests of everything that does not need a desktop: the
+# core, the model providers, the runtime, the overlay's rasteriser, the command line program and
+# the fake backend. The desktop app crate (opendive-app) is left out on Linux only, because its
+# window toolkit needs system packages there that the product never ships with; it is built and
+# tested on the macOS and Windows runners below.
+#
+# The macOS and Windows runners also run the program they built (tools/ci): a smoke test that
+# touches nothing real on each of them, the doctor on macOS, and on Windows a live test in which
+# the program reads and drives a real window.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      patch-artifact:
+        description: Name of an artifact of the calling run that holds parity.patch, applied before the checks.
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# A newer push to a pull request replaces its older run. Every other run stands alone.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_NET_RETRY: "5"
+  RUST_BACKTRACE: "1"
+  RUSTFLAGS: -D warnings
+  # Only pushes to main may write the cache.
+  SAVE_CACHE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.patch-artifact == '' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    name: format and clippy (Linux)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+        with:
+          components: rustfmt clippy
+          patch-artifact: ${{ inputs.patch-artifact }}
+          save-cache: ${{ env.SAVE_CACHE }}
+      - name: Formatting
+        run: cargo fmt --all --check
+      - name: Clippy, warnings are errors
+        run: cargo clippy --workspace --exclude opendive-app --all-targets --locked -- -D warnings
+
+  test:
+    name: tests (Linux)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+        with:
+          patch-artifact: ${{ inputs.patch-artifact }}
+          cache-shared-key: linux-test
+          save-cache: ${{ env.SAVE_CACHE }}
+      - name: Tests
+        run: cargo test --workspace --exclude opendive-app --locked
+
+  tools:
+    name: tools (Node)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - uses: ./.github/actions/prepare
+        with:
+          toolchain: ""
+          patch-artifact: ${{ inputs.patch-artifact }}
+      - name: Watcher, parity and release tool tests
+        run: node --test "tools/parity/test/*.test.mjs" "tools/release/test/*.test.mjs"
+
+  windows-check:
+    name: type-check ${{ matrix.target }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [x86_64-pc-windows-msvc, aarch64-pc-windows-msvc]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+        with:
+          targets: ${{ matrix.target }}
+          patch-artifact: ${{ inputs.patch-artifact }}
+          cache-key: ${{ matrix.target }}
+          save-cache: ${{ env.SAVE_CACHE }}
+      # `cargo check` needs no linker and no Windows SDK, so this catches Windows compile errors
+      # in minutes. The one native tool it needs is llvm-rc, for the desktop app's resource
+      # file; the prepare action provides it. If a dependency ever compiles C for Windows in a
+      # build script, switch this step to `cargo xwin check` (docs/RELEASING.md, "When the
+      # Windows type-check breaks").
+      - name: Type-check for Windows
+        env:
+          TARGET: ${{ matrix.target }}
+        run: cargo check --workspace --all-targets --locked --target "$TARGET"
+
+  # `host` is what the runner's own Rust must build for, so a green job on an arm64 label means
+  # arm64 code ran. `check-target` adds a type-check for one more target on that runner.
+  native:
+    name: build and test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            host: aarch64-apple-darwin
+            # The release also ships a build for Intel Macs, made on this runner.
+            check-target: x86_64-apple-darwin
+          - os: macos-15
+            host: aarch64-apple-darwin
+          - os: windows-2025
+            host: x86_64-pc-windows-msvc
+          - os: windows-11-arm
+            host: aarch64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # One cache per runner label: macos-26 and macos-15 are both arm64 Macs and would
+      # otherwise restore each other's build. `live-windows` reads the same cache.
+      - uses: ./.github/actions/prepare
+        with:
+          components: clippy
+          targets: ${{ matrix.check-target }}
+          patch-artifact: ${{ inputs.patch-artifact }}
+          cache-shared-key: native-${{ matrix.os }}
+          save-cache: ${{ env.SAVE_CACHE }}
+      - name: The toolchain builds for this machine's own processor
+        env:
+          EXPECTED_HOST: ${{ matrix.host }}
+        run: |
+          set -euo pipefail
+          host="$(rustc --version --verbose | tr -d '\r' | sed -n 's/^host: //p')"
+          echo "rustc builds for $host; this runner should build for $EXPECTED_HOST"
+          if [ "$host" != "$EXPECTED_HOST" ]; then
+            echo "::error::Rust on this runner builds for $host, not for $EXPECTED_HOST, so the steps below would not test this machine's own processor."
+            exit 1
+          fi
+      - name: Build
+        run: cargo build --workspace --locked
+      - name: Clippy, warnings are errors
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --locked
+      - name: Type-check for one more target
+        if: matrix.check-target != ''
+        env:
+          TARGET: ${{ matrix.check-target }}
+        run: cargo check --workspace --all-targets --locked --target "$TARGET"
+      # The program that was just built, run for real. Nothing here touches the desktop, except
+      # that the doctor on macOS reads the frontmost window (it changes nothing).
+      - name: Smoke test of the built program (macOS)
+        if: runner.os == 'macOS'
+        timeout-minutes: 20
+        run: sh tools/ci/smoke.sh --doctor target/debug/opendive
+      - name: Smoke test of the built program (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 20
+        shell: pwsh
+        run: ./tools/ci/smoke.ps1 -Exe target/debug/opendive.exe
+
+  # The live test: on a real Windows desktop the program reads a window, types into it and
+  # presses its buttons, with a scripted model (tools/ci/live-windows.ps1). It is a job of its
+  # own, so its answer has its own line on a pull request, a failure turns the run red, and it
+  # can neither hide nor cancel a build-and-test result.
+  #
+  # `gate` does not wait for it. This job has not passed on a hosted runner yet, and until it
+  # has, a red result may be the runner's desktop and not the product; a required check has to
+  # be one that fails only for the product. tools/parity/test/workflows.test.mjs also pins the
+  # list `gate` waits for. Once this job is reliably green, add it to that list and to the test.
+  # A parity run still stops on a failure here, because the calling workflow waits for every
+  # job in this file: an unattended change is not merged while this is red.
+  live-windows:
+    name: live desktop test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Reads the cache the `native` job of the same runner saved, and never saves one itself.
+      - uses: ./.github/actions/prepare
+        with:
+          patch-artifact: ${{ inputs.patch-artifact }}
+          cache-shared-key: native-${{ matrix.os }}
+      - name: Build the command line program
+        run: cargo build -p opendive-cli --locked
+      # The step has its own limit, below the job's, so the files are still kept when it runs out.
+      - name: Drive a real window
+        timeout-minutes: 25
+        shell: pwsh
+        env:
+          OUT_DIR: ${{ runner.temp }}/opendive-live
+        run: ./tools/ci/live-windows.ps1 -Exe target/debug/opendive.exe -OutDir $env:OUT_DIR
+      # Every `opendive state` reading and every run's --timing output, as files.
+      - name: Keep what the program read and did
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: live-desktop-${{ matrix.os }}
+          path: ${{ runner.temp }}/opendive-live
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true
+
+  gate:
+    name: gate
+    if: always()
+    needs: [lint, test, tools, windows-check, native]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job must have succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          set -euo pipefail
+          echo "job results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "::error::A CI job ended as '$result'."
+              exit 1
+            fi
+          done

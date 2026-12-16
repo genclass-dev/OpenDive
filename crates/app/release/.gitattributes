@@ -1,0 +1,2 @@
+# Compared byte for byte with the manifest the release tools write (tools/release/test).
+latest.example.json -text

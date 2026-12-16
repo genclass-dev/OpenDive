@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+<style>
+  body { width: 900px; height: 430px; padding: 28px 34px; }
+  h2 { font-size: 21px; font-weight: 650; letter-spacing: -.3px; }
+  p.s { font-size: 13.5px; color: var(--dim); margin: 6px 0 22px; }
+  .key { display: flex; gap: 22px; font-size: 13px; color: var(--dim); margin-bottom: 14px; }
+  .key i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
+  .row { display: grid; grid-template-columns: 230px 1fr; align-items: center; margin-bottom: 18px; }
+  .row .n { font-size: 15.5px; font-weight: 600; }
+  .row .n small { display: block; font-size: 12.5px; color: var(--dim); font-weight: 400; margin-top: 2px; }
+  .b { display: flex; align-items: center; height: 21px; margin: 3px 0; }
+  .b i { display: block; height: 15px; border-radius: 3px; }
+  .b span { font-family: var(--mono); font-size: 12.5px; margin-left: 9px; color: var(--ink); }
+  .a i { background: var(--amber); } .t i { background: #6f7683; }
+  .foot { position: absolute; left: 34px; right: 34px; bottom: 22px; font-size: 12.5px; color: var(--dim); line-height: 1.5; border-top: 1px solid #2b2f37; padding-top: 12px; }
+  .foot b { color: var(--ink); font-weight: 600; }
+</style>
+<h2>How fast it is, measured</h2>
+<p class="s" id="sub"></p>
+<div class="key"><span><i style="background:#ffb020"></i>Time to the first action (median)</span><span><i style="background:#6f7683"></i>Whole task (median)</span></div>
+<div id="rows"></div>
+<div class="foot" id="foot"></div>
+<script src="runs.js"></script>
+<script>
+  const B = window.BENCH, pick = (f) => B.find((b) => b.file.includes(f));
+  const rows = [["gpt-6.1-terra", "OpenAI, fast service tier", pick("terra-fastest")], ["gpt-4.1-mini", "OpenAI, standard tier", pick("4.1-mini")], ["gpt-6.1-terra", "OpenAI, standard tier", pick("terra-default")]].filter((r) => r[2]);
+  const max = Math.max(...rows.map((r) => r[2].task_ms));
+  const w = (v) => (v / max) * 500;
+  const f = (v) => v.toLocaleString("en-US") + " ms";
+  document.getElementById("rows").innerHTML = rows.map((r) => `<div class="row"><div class="n">${r[0]}<small>${r[1]}</small></div><div><div class="b a"><i style="width:${w(r[2].first_action_ms)}px"></i><span>${f(r[2].first_action_ms)}</span></div><div class="b t"><i style="width:${w(r[2].task_ms)}px"></i><span>${f(r[2].task_ms)}</span></div></div></div>`).join("");
+  const ok = rows.reduce((n, r) => n + r[2].passed, 0), all = rows.reduce((n, r) => n + r[2].total, 0);
+  // The floor was measured once with each result file; the picture shows the middle value.
+  const floors = rows.map((r) => r[2].floor_per_action_ms).filter((v) => v != null).sort((a, b) => a - b);
+  const floor = floors[Math.floor((floors.length - 1) / 2)];
+  document.getElementById("sub").textContent = `Six tasks on the practice desktop, five runs each per model. ${ok} of ${all} runs finished the task correctly.`;
+  document.getElementById("foot").innerHTML = `<b>What the numbers are.</b> Tasks have 2 to 6 actions and take 1 or 2 replies from the model. The loop itself, with an instant model, costs about <b>${floor} ms per action</b>; the rest is the model. Measured 2026-12-15 from one MacBook; raw results are in docs/bench. A practice desktop is not a real one: real apps take longer to read and to settle.`;
+</script>

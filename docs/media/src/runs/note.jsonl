@@ -1,0 +1,19 @@
+{"t":0.0,"e":{"Phase":"Thinking"}}
+{"t":0.1,"e":{"Say":{"who":"User","text":"Create a new note titled Groceries with the body: milk, eggs, bread"}}}
+{"t":1231.3,"e":{"Phase":"Acting"}}
+{"t":1276.8,"e":{"Action":{"line":"click 1","ok":true,"detail":"","ms":45}}}
+{"t":1276.8,"e":{"Phase":"Acting"}}
+{"t":1298.9,"e":{"Action":{"line":"type \"Groceries\"","ok":false,"detail":"no text field has focus. Name the field: type field \"NAME\" \"text\"","ms":18}}}
+{"t":1298.9,"e":{"Turn":{"turn":1,"snapshot_ms":15.762,"encode_ms":0.015,"observation":"full","observation_chars":154,"first_text_ms":1220.767,"first_action_ms":1220.775,"actions":2,"exec_ms":63.0,"turn_ms":1284.13,"input_tokens":1297,"cached_input_tokens":1294,"output_tokens":31}}}
+{"t":1298.9,"e":{"Phase":"Thinking"}}
+{"t":1752.3,"e":{"Phase":"Acting"}}
+{"t":1838.9,"e":{"Action":{"line":"type 4 \"Groceries\"","ok":true,"detail":"","ms":87}}}
+{"t":1838.9,"e":{"Phase":"Acting"}}
+{"t":1947.6,"e":{"Action":{"line":"type 5 \"milk, eggs, bread\"","ok":true,"detail":"","ms":108}}}
+{"t":2090.0,"e":{"Phase":"Acting"}}
+{"t":2150.9,"e":{"Action":{"line":"click 6","ok":true,"detail":"","ms":60}}}
+{"t":2150.9,"e":{"Say":{"who":"Agent","text":"Created the Groceries note."}}}
+{"t":2151.0,"e":{"Action":{"line":"done \"Created the Groceries note.\"","ok":true,"detail":"","ms":0}}}
+{"t":2151.0,"e":{"Turn":{"turn":2,"snapshot_ms":20.612,"encode_ms":0.016,"observation":"delta","observation_chars":145,"first_text_ms":426.849,"first_action_ms":437.05,"actions":4,"exec_ms":255.0,"turn_ms":834.286,"input_tokens":1409,"cached_input_tokens":1406,"output_tokens":32}}}
+{"t":2151.0,"e":{"Phase":"Done"}}
+{"t":2151.0,"e":{"Finished":{"status":"Done","summary":"Created the Groceries note.","turns":2,"actions":4,"total_ms":2155}}}

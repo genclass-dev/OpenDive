@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "OpenDive",
+  "identifier": "io.github.genclass-dev.opendive",
+  "build": {
+    "frontendDist": "ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "macOSPrivateApi": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg", "nsis"],
+    "category": "Productivity",
+    "license": "MIT",
+    "licenseFile": "../../LICENSE",
+    "copyright": "Copyright (c) 2026 The OpenDive Authors",
+    "publisher": "The OpenDive Authors",
+    "homepage": "https://github.com/genclass-dev/OpenDive",
+    "shortDescription": "An agent that works your computer with any model.",
+    "longDescription": "OpenDive watches your screen and works your computer for you: it clicks, types and moves between apps in real time, with any model that has an API.",
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "14.0",
+      "entitlements": "Entitlements.plist"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/genclass-dev/OpenDive/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEIyMDZCMjlGMTUyQjg1NQpSV1JWdUZMeEtXc2dDeHBmQ3pNdDZxUXVTbXQxeHhsNE1IOUhiVFBiWmIvNFhTczE1TWtoejZXNQo="
+    }
+  }
+}

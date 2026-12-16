@@ -1,0 +1,260 @@
+/* The prompt bar: one graphite panel in a transparent window. The numbers match
+   crates/app/src/windows.rs (panel 620 x 60, margins 24 / 8 / 40). */
+
+html,
+body.bar {
+  background: transparent;
+}
+
+.panel {
+  position: absolute;
+  top: 8px;
+  left: 24px;
+  width: 620px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 16px;
+  border: 1px solid var(--graphite-edge);
+  border-radius: var(--radius);
+  background: var(--graphite);
+  color: var(--ink);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36), 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+/* ---- the mark, moving with the session ---- */
+
+.mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+}
+
+.mark .ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+
+.mark .dot {
+  fill: currentColor;
+}
+
+.mark .orbit {
+  transform-origin: 12px 12px;
+}
+
+.panel[data-phase="Thinking"] .mark .orbit {
+  animation: orbit 1.1s linear infinite;
+}
+
+.panel[data-phase="Listening"] .mark .dot,
+.panel[data-phase="Review"] .mark .dot,
+.panel[data-phase="Asking"] .mark .dot,
+.panel.recording .mark .dot {
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+.panel[data-phase="Paused"] .mark,
+.panel[data-phase="Stopped"] .mark {
+  color: var(--ink-dim);
+}
+
+.panel[data-phase="Failed"] .mark {
+  color: var(--stop);
+}
+
+.panel[data-phase="Done"] .mark {
+  color: var(--ok);
+}
+
+@keyframes orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* ---- the field and the line under it ---- */
+
+.entry {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+}
+
+#task {
+  width: 100%;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 24px;
+  caret-color: var(--accent);
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+  text-overflow: ellipsis;
+}
+
+#task::placeholder {
+  color: var(--ink-dim);
+  opacity: 0.8;
+}
+
+#task:focus-visible {
+  outline: none;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 17px;
+  min-width: 0;
+  color: var(--ink-dim);
+  font-size: 11.5px;
+  line-height: 17px;
+}
+
+#status-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status[data-tone="bad"] #status-text {
+  color: #FF8A80;
+}
+
+.status[data-tone="good"] #status-text {
+  color: var(--ok);
+}
+
+.status[data-tone="live"] #status-text {
+  color: var(--ink);
+}
+
+#status-action {
+  flex: none;
+  height: 17px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 5px;
+  background: rgba(255, 176, 32, 0.16);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 17px;
+}
+
+#status-action:hover {
+  background: rgba(255, 176, 32, 0.26);
+}
+
+/* ---- the buttons ---- */
+
+.tool {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--ink-dim);
+  transition: background-color 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+}
+
+.tool svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tool:hover {
+  background: var(--graphite-raised);
+  color: var(--ink);
+}
+
+.tool:active {
+  background: var(--graphite-edge);
+}
+
+#mic[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--graphite);
+}
+
+#mic.unavailable {
+  opacity: 0.55;
+}
+
+#send {
+  background: var(--accent);
+  color: var(--graphite);
+}
+
+#send svg {
+  stroke-width: 2.1;
+}
+
+#send:hover {
+  background: #FFBE47;
+}
+
+#send:active {
+  background: #E69C14;
+}
+
+#send:disabled {
+  background: var(--graphite-raised);
+  color: var(--ink-dim);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+#stop {
+  background: var(--stop);
+  color: var(--ink);
+}
+
+#stop:hover {
+  background: #FF7167;
+}
+
+#stop:active {
+  background: #E04A40;
+}
+
+#stop svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+  stroke: none;
+}
+
+.panel :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

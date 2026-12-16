@@ -1,0 +1,502 @@
+# Parity: notices when a public source says Skydive changed, and brings the change to OpenDive.
+#
+# Every two hours (and by hand) it:
+#   ship       tags the next patch version when a merged parity pull request is not yet in a
+#              release, and starts release.yml for it;
+#   watch      runs tools/parity/watch.mjs against the public sources, opens one issue labelled
+#              skydive-parity per new record and commits the watcher's state;
+#   implement  hands the records to the coding agent a maintainer configured (PARITY_AGENT_CMD),
+#              and keeps what it changed as a patch;
+#   verify     runs the whole of ci.yml on that patch (format, clippy, tests on Linux, macOS and
+#              Windows, type-checks for both Windows targets);
+#   open_pr    judges the patch with tools/parity/guard.mjs, opens a pull request that links the
+#              issues and, when PARITY_AUTO_MERGE is not "false" and the guard found nothing to
+#              hold, sets it to merge once the required checks pass;
+#   report     says in the issues when any of this failed.
+# A push to main that adds a ledger file (a parity pull request merged by a person) runs `ship`
+# at once instead of waiting for the next scheduled run.
+#
+# Invariants:
+# - Text from upstream pages and from the agent is data. It is never pasted into a script; it
+#   travels in files and environment variables and is cleaned before it reaches an issue, a
+#   pull request or the prompt.
+# - The agent runs in a job whose token can only read, with no credentials left in the checkout.
+#   It gets one secret: its own API key. It cannot push, open pull requests or touch releases.
+# - The job that can write (open_pr) never runs anything from the patch. It runs the tools from a
+#   separate checkout of the commit the run started from, and only applies and commits the patch.
+# - A patch that touches workflows, tooling, build scripts, permissions, the safety checks,
+#   dependencies or binary files is never set to merge by itself.
+# - Automation commits as github-actions[bot] and adds no trailers of any kind.
+# - Runner labels and actions are pinned; every job states its own permissions.
+#
+# What a maintainer sets once, and the limits of this automation, are in docs/PARITY.md.
+name: Parity
+
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      records:
+        description: Record ids to hand to the agent again, separated by commas. Leave empty to run the watcher.
+        type: string
+        required: false
+        default: ""
+      dry_run:
+        description: Only run the watcher and print what it finds. Nothing is written, opened or tagged.
+        type: boolean
+        required: false
+        default: false
+  push:
+    branches: [main]
+    paths: ["tools/parity/ledger/**"]
+
+permissions: {}
+
+concurrency:
+  group: parity
+  cancel-in-progress: false
+
+env:
+  STATE_BRANCH: parity-state
+  BOT_NAME: github-actions[bot]
+  BOT_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+  GH_REPO: ${{ github.repository }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  ship:
+    name: release merged parity changes
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # push the version tag, and the version bump when main accepts it
+      pull-requests: read # find merged parity pull requests
+      actions: write # start the release workflow
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Find merged parity pull requests that no release contains
+        id: pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git tag --list 'v*' > "$RUNNER_TEMP/tags.txt"
+          latest="$(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' "$RUNNER_TEMP/tags.txt" | sort -V | tail -n 1 || true)"
+          gh pr list --state merged --base main --label parity-release --limit 100 \
+            --json number,mergeCommit --jq '.[] | "\(.number) \(.mergeCommit.oid)"' > "$RUNNER_TEMP/merged.txt"
+          pending=""
+          while read -r number sha; do
+            [[ "$number" =~ ^[0-9]+$ && "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
+            git cat-file -e "$sha^{commit}" 2> /dev/null || continue
+            git merge-base --is-ancestor "$sha" HEAD || continue
+            if [ -n "$latest" ] && git merge-base --is-ancestor "$sha" "$latest"; then continue; fi
+            pending="$pending #$number"
+          done < "$RUNNER_TEMP/merged.txt"
+          echo "newest release tag: ${latest:-none}; unreleased parity pull requests:${pending:- none}"
+          echo "pending=$pending" >> "$GITHUB_OUTPUT"
+      - name: Tag the next patch version
+        id: tag
+        if: steps.pending.outputs.pending != ''
+        env:
+          PENDING: ${{ steps.pending.outputs.pending }}
+        run: |
+          set -euo pipefail
+          current="$(node tools/release/version.mjs current)"
+          next="$(node tools/release/version.mjs next --tags-file "$RUNNER_TEMP/tags.txt")"
+          tag="v$next"
+          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            echo "::error::The tag $tag already exists."
+            exit 1
+          fi
+          git config user.name "$BOT_NAME"
+          git config user.email "$BOT_EMAIL"
+          if [ "$current" != "$next" ]; then
+            node tools/release/version.mjs set "$next"
+            git add Cargo.toml Cargo.lock
+            git commit -q -m "Release $tag" -m "Parity pull requests in this release:$PENDING"
+          fi
+          git tag -a "$tag" -m "OpenDive $next" -m "Parity pull requests in this release:$PENDING"
+          git push origin "refs/tags/$tag"
+          # The tag is what the release is built from. main also gets the bump when its
+          # protection lets this workflow push; when it does not, the next release counts on
+          # from the tag, so nothing is lost.
+          if ! git push origin HEAD:refs/heads/main; then
+            echo "::warning::main did not accept the version bump commit (branch protection). The tag $tag carries it."
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Tagged $tag for parity pull requests:$PENDING" >> "$GITHUB_STEP_SUMMARY"
+      # A tag pushed with the workflow's own token does not start other workflows, so the
+      # release is started explicitly.
+      - name: Start the release workflow
+        if: steps.tag.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: gh workflow run release.yml --ref "$TAG" -f tag="$TAG"
+
+  watch:
+    name: watch the public sources
+    if: github.event_name != 'push'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # commit the watcher's state to the parity-state branch
+      issues: write # open the tracking issues
+    outputs:
+      count: ${{ steps.issues.outputs.count }}
+      agent: ${{ steps.agent.outputs.configured }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Is a coding agent configured?
+        id: agent
+        env:
+          AGENT_CMD: ${{ vars.PARITY_AGENT_CMD }}
+          HAS_KEY: ${{ secrets.PARITY_AGENT_API_KEY != '' }}
+        run: |
+          if [ -n "$AGENT_CMD" ] && [ "$HAS_KEY" = "true" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=No coding agent configured::PARITY_AGENT_CMD (variable) or PARITY_AGENT_API_KEY (secret) is missing. New records get an issue and the run stops there. See docs/PARITY.md."
+          fi
+      - name: Restore the last seen state
+        run: |
+          set -euo pipefail
+          state_dir="$RUNNER_TEMP/parity-state"
+          if git fetch --quiet --depth 1 origin "+refs/heads/$STATE_BRANCH:refs/remotes/origin/$STATE_BRANCH" 2> /dev/null; then
+            git worktree add --quiet --detach "$state_dir" "refs/remotes/origin/$STATE_BRANCH"
+          else
+            # First run: the state branch does not exist yet. It starts from the baseline that
+            # is committed on main and shares no history with the code.
+            git worktree add --quiet --orphan -b "$STATE_BRANCH" "$state_dir"
+            cp tools/parity/state.json "$state_dir/state.json"
+            printf '%s\n' "This branch is written by the Parity workflow. state.json is the watcher's last seen state (hashes only); inbox/ holds every feature record it delivered. Do not edit by hand; see docs/PARITY.md on main." > "$state_dir/README.md"
+          fi
+          mkdir -p "$state_dir/inbox" "$RUNNER_TEMP/parity-run/records"
+      - name: Run the watcher, or pick the records asked for
+        env:
+          REQUESTED: ${{ inputs.records }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          state_dir="$RUNNER_TEMP/parity-state"
+          records_dir="$RUNNER_TEMP/parity-run/records"
+          if [ -n "$REQUESTED" ]; then
+            IFS=',' read -ra ids <<< "$REQUESTED"
+            for raw in "${ids[@]}"; do
+              id="$(printf '%s' "$raw" | tr -d '[:space:]')"
+              if ! [[ "$id" =~ ^[a-z0-9][a-z0-9-]{2,119}$ ]]; then
+                echo "::error::One of the requested ids is not a record id."
+                exit 1
+              fi
+              if [ ! -f "$state_dir/inbox/$id.json" ]; then
+                echo "::error::There is no record $id in the inbox on the $STATE_BRANCH branch."
+                exit 1
+              fi
+              cp "$state_dir/inbox/$id.json" "$records_dir/"
+            done
+            echo "Picked ${#ids[@]} record(s) to implement again." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$DRY_RUN" = "true" ]; then
+            node tools/parity/watch.mjs --dry-run --state "$state_dir/state.json" --max-records 6 | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            node tools/parity/watch.mjs --state "$state_dir/state.json" --inbox "$records_dir" \
+              --report "$RUNNER_TEMP/parity-run/report.json" --summary "$GITHUB_STEP_SUMMARY" --max-records 6
+          fi
+      - name: Open the tracking issues
+        id: issues
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AGENT: ${{ steps.agent.outputs.configured }}
+        run: |
+          set -euo pipefail
+          run_dir="$RUNNER_TEMP/parity-run"
+          broken=()
+          if [ -f "$run_dir/report.json" ]; then broken=(--broken-report "$run_dir/report.json"); fi
+          node tools/parity/issues.mjs --records-dir "$run_dir/records" --out "$run_dir/issues.json" \
+            --agent-configured "$AGENT" "${broken[@]}"
+          count="$(find "$run_dir/records" -maxdepth 1 -name '*.json' | wc -l | tr -d '[:space:]')"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+      - name: Commit the state
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          state_dir="$RUNNER_TEMP/parity-state"
+          find "$RUNNER_TEMP/parity-run/records" -maxdepth 1 -name '*.json' -exec cp {} "$state_dir/inbox/" \;
+          cd "$state_dir"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The state did not change."
+            exit 0
+          fi
+          git -c user.name="$BOT_NAME" -c user.email="$BOT_EMAIL" commit -q -m "parity: state after run $GITHUB_RUN_ID"
+          git push --quiet origin "HEAD:refs/heads/$STATE_BRANCH"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.issues.outputs.count != '' && steps.issues.outputs.count != '0'
+        with:
+          name: parity-run
+          path: ${{ runner.temp }}/parity-run
+          if-no-files-found: error
+          retention-days: 14
+
+  implement:
+    name: ask the coding agent
+    needs: watch
+    if: needs.watch.outputs.count != '' && needs.watch.outputs.count != '0' && needs.watch.outputs.agent == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    outputs:
+      patch_sha256: ${{ steps.patch.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - uses: ./.github/actions/prepare
+        with:
+          components: rustfmt clippy
+          targets: x86_64-pc-windows-msvc aarch64-pc-windows-msvc
+          # Reads the cache CI's Linux test job saves on main; this job never saves one.
+          cache-shared-key: linux-test
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: parity-run
+          path: ${{ runner.temp }}/parity-run
+      - name: Write the prompt
+        run: |
+          set -euo pipefail
+          node tools/parity/prompt.mjs --records-dir "$RUNNER_TEMP/parity-run/records" \
+            --issues "$RUNNER_TEMP/parity-run/issues.json" --out "$RUNNER_TEMP/parity-prompt.md"
+      # The command is the maintainer's (a repository variable); the prompt is a file. The API key is
+      # in this step's environment only.
+      - name: Run the coding agent
+        env:
+          PARITY_AGENT_CMD: ${{ vars.PARITY_AGENT_CMD }}
+          PARITY_AGENT_KEY_ENV: ${{ vars.PARITY_AGENT_KEY_ENV }}
+          PARITY_AGENT_API_KEY: ${{ secrets.PARITY_AGENT_API_KEY }}
+          PARITY_PROMPT_FILE: ${{ runner.temp }}/parity-prompt.md
+        run: |
+          set -euo pipefail
+          key_env="${PARITY_AGENT_KEY_ENV:-}"
+          if [ -n "$key_env" ]; then
+            if ! [[ "$key_env" =~ ^[A-Z][A-Z0-9_]*$ ]]; then
+              echo "::error::PARITY_AGENT_KEY_ENV must be an environment variable name such as OPENAI_API_KEY."
+              exit 1
+            fi
+            export "$key_env=$PARITY_AGENT_API_KEY"
+          fi
+          timeout --signal=TERM --kill-after=60 75m bash -c "$PARITY_AGENT_CMD"
+      - name: Keep what the agent changed as a patch
+        id: patch
+        env:
+          BASE: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/parity-patch"
+          mkdir -p "$out"
+          git add -A -- .
+          git diff --cached --binary --no-color --no-ext-diff --no-textconv "$BASE" > "$out/parity.patch"
+          if [ ! -s "$out/parity.patch" ]; then
+            echo "::error::The agent changed nothing, not even a ledger file."
+            exit 1
+          fi
+          bytes="$(wc -c < "$out/parity.patch" | tr -d '[:space:]')"
+          if [ "$bytes" -gt 2097152 ]; then
+            echo "::error::The agent's change is larger than 2 MiB ($bytes bytes); it needs a person."
+            exit 1
+          fi
+          echo "sha256=$(sha256sum "$out/parity.patch" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          git diff --cached --stat "$BASE" | tail -n 40
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: parity-patch
+          path: ${{ runner.temp }}/parity-patch/parity.patch
+          if-no-files-found: error
+          retention-days: 14
+
+  verify:
+    name: verify
+    needs: implement
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      patch-artifact: parity-patch
+
+  open_pr:
+    name: open the pull request
+    needs: [watch, implement, verify]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # push the parity branch
+      pull-requests: write # open the pull request and set it to merge
+      issues: write # comment on and label the tracking issues
+      actions: write # start CI on the branch when no push token is configured
+    env:
+      BRANCH: parity/run-${{ github.run_id }}-${{ github.run_attempt }}
+      HAS_PUSH_TOKEN: ${{ secrets.PARITY_PUSH_TOKEN != '' }}
+      AUTO_MERGE: ${{ vars.PARITY_AUTO_MERGE }}
+    steps:
+      # `trusted` holds the tools this job runs. `work` is where the patch is applied and
+      # committed; nothing in it is ever run. Both are the commit this run started from, taken
+      # from the run itself and not from anything the agent's job reported.
+      - name: Check out the tools at the commit the run started from
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          persist-credentials: false
+      - name: Check out the tree the change goes on
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: work
+          token: ${{ secrets.PARITY_PUSH_TOKEN || github.token }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: parity-run
+          path: ${{ runner.temp }}/parity-run
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: parity-patch
+          path: ${{ runner.temp }}/parity-patch
+      - name: Apply and judge the change
+        id: guard
+        working-directory: work
+        env:
+          PATCH_SHA256: ${{ needs.implement.outputs.patch_sha256 }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # The patch must be the one the agent's job recorded.
+          if ! [[ "$PATCH_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::The agent's job did not record a checksum for its patch."
+            exit 1
+          fi
+          echo "$PATCH_SHA256  $RUNNER_TEMP/parity-patch/parity.patch" | sha256sum --check --strict -
+          git apply --index --whitespace=nowarn "$RUNNER_TEMP/parity-patch/parity.patch"
+          auto="true"
+          if [ "$AUTO_MERGE" = "false" ]; then auto="false"; fi
+          node "$GITHUB_WORKSPACE/trusted/tools/parity/guard.mjs" \
+            --records-dir "$RUNNER_TEMP/parity-run/records" --issues "$RUNNER_TEMP/parity-run/issues.json" \
+            --out-dir "$RUNNER_TEMP/parity-pr" --run-url "$RUN_URL" --auto-merge "$auto"
+          {
+            echo "automerge=$(jq -r '.automerge' "$RUNNER_TEMP/parity-pr/verdict.json")"
+            echo "release=$(jq -r '.release' "$RUNNER_TEMP/parity-pr/verdict.json")"
+          } >> "$GITHUB_OUTPUT"
+      - name: Push the branch and open the pull request
+        id: pr
+        working-directory: work
+        env:
+          GH_TOKEN: ${{ secrets.PARITY_PUSH_TOKEN || github.token }}
+          AUTOMERGE_OK: ${{ steps.guard.outputs.automerge }}
+          RELEASE: ${{ steps.guard.outputs.release }}
+        run: |
+          set -euo pipefail
+          git -c user.name="$BOT_NAME" -c user.email="$BOT_EMAIL" commit -q -F "$RUNNER_TEMP/parity-pr/commit-message.txt"
+          git push --quiet origin "HEAD:refs/heads/$BRANCH"
+          labels=(--label skydive-parity)
+          if [ "$RELEASE" = "true" ]; then labels+=(--label parity-release); fi
+          if [ "$AUTOMERGE_OK" != "true" ]; then labels+=(--label parity-needs-review); fi
+          title="$(head -n 1 "$RUNNER_TEMP/parity-pr/pr-title.txt")"
+          url="$(gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/parity-pr/pr-body.md" "${labels[@]}")"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Opened $url" >> "$GITHUB_STEP_SUMMARY"
+      # A branch pushed with the workflow's own token does not start CI by itself.
+      - name: Start CI on the branch
+        if: env.HAS_PUSH_TOKEN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref "$BRANCH"
+      - name: Set the pull request to merge once the required checks pass
+        if: steps.guard.outputs.automerge == 'true' && env.AUTO_MERGE != 'false'
+        env:
+          GH_TOKEN: ${{ secrets.PARITY_PUSH_TOKEN || github.token }}
+          PR_URL: ${{ steps.pr.outputs.url }}
+        run: |
+          set -euo pipefail
+          # Without a required check, "merge when ready" would mean "merge now". Refuse that.
+          classic="$(gh api "repos/$GH_REPO/branches/main" --jq '(.protection.required_status_checks.contexts // []) | length' 2> /dev/null || echo 0)"
+          rules="$(gh api "repos/$GH_REPO/rules/branches/main" --jq '[.[] | select(.type == "required_status_checks")] | length' 2> /dev/null || echo 0)"
+          if [ "${classic:-0}" = "0" ] && [ "${rules:-0}" = "0" ]; then
+            gh pr comment "$PR_URL" --body "Not set to merge by itself: \`main\` has no required status check, so nothing would hold this pull request until the checks pass. Add the required check described in docs/PARITY.md, or merge by hand."
+            exit 0
+          fi
+          if ! gh pr merge "$PR_URL" --auto --squash; then
+            gh pr comment "$PR_URL" --body "Could not set this pull request to merge by itself. Check that the repository allows auto-merge and squash merging (docs/PARITY.md), or merge by hand."
+          fi
+      - name: Tell the tracking issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ steps.pr.outputs.url }}
+        run: |
+          set -euo pipefail
+          jq -r 'to_entries[] | .value' "$RUNNER_TEMP/parity-run/issues.json" | while read -r number; do
+            [[ "$number" =~ ^[0-9]+$ ]] || continue
+            gh issue comment "$number" --body "The parity workflow opened $PR_URL for this record."
+          done
+          jq -r '.blocked_issues[]' "$RUNNER_TEMP/parity-pr/verdict.json" | while read -r number; do
+            [[ "$number" =~ ^[0-9]+$ ]] || continue
+            gh issue edit "$number" --add-label parity-blocked
+          done
+
+  report:
+    name: report a run that did not finish
+    needs: [watch, implement, verify, open_pr]
+    if: always() && needs.watch.outputs.count != '' && needs.watch.outputs.count != '0' && needs.watch.outputs.agent == 'true' && needs.open_pr.result != 'success'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: parity-run
+          path: ${{ runner.temp }}/parity-run
+      - name: Say what happened in the tracking issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMPLEMENT: ${{ needs.implement.result }}
+          VERIFY: ${{ needs.verify.result }}
+          OPEN_PR: ${{ needs.open_pr.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ "$IMPLEMENT" != "success" ]; then
+            what="the coding agent did not finish (its job ended as $IMPLEMENT)"
+          elif [ "$VERIFY" != "success" ]; then
+            what="the agent's change did not pass the checks (format, clippy, tests on Linux, macOS and Windows, Windows type-checks)"
+          else
+            what="the change was rejected before a pull request could be opened (the job ended as $OPEN_PR)"
+          fi
+          ids="$(jq -r 'keys | join(",")' "$RUNNER_TEMP/parity-run/issues.json")"
+          body="The automated implementation did not produce a pull request: $what. Run: $RUN_URL
+
+          To try again, run the Parity workflow by hand with \`records\` set to \`$ids\`. Otherwise this needs a person."
+          jq -r 'to_entries[] | .value' "$RUNNER_TEMP/parity-run/issues.json" | while read -r number; do
+            [[ "$number" =~ ^[0-9]+$ ]] || continue
+            gh issue comment "$number" --body "$body"
+          done

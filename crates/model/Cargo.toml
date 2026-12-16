@@ -1,0 +1,23 @@
+[package]
+name = "opendive-model"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Model providers for OpenDive: OpenAI-compatible chat completions, Anthropic Messages, and a scripted mock."
+
+[dependencies]
+opendive-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+async-trait.workspace = true
+parking_lot.workspace = true
+base64 = "0.23"
+# TLS comes from the operating system (Security.framework on macOS, Schannel on Windows), so
+# no C or assembly is compiled for the target and the crate type-checks for Windows from a Mac.
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "http2", "system-proxy"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "net", "test-util", "signal"] }

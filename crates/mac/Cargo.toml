@@ -1,0 +1,43 @@
+[package]
+name = "opendive-mac"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "OpenDive's macOS backend: accessibility snapshots, screen-change watch, input, screenshots."
+
+# Every dependency is macOS-only: on other targets this crate is empty, so the workspace still
+# builds for Windows.
+[target.'cfg(target_os = "macos")'.dependencies]
+opendive-core.workspace = true
+objc2 = "0.6.5"
+block2 = "0.6.2"
+dispatch2 = "0.3.1"
+objc2-foundation = "0.3.2"
+objc2-core-foundation = "0.3.2"
+objc2-core-graphics = "0.3.2"
+objc2-core-media = "0.3.2"
+objc2-screen-capture-kit = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "SCError",
+  "SCScreenshotManager",
+  "SCShareableContent",
+  "SCStream",
+  "block2",
+  "dispatch2",
+  "libc",
+  "objc2-core-foundation",
+  "objc2-core-graphics",
+  "objc2-core-media",
+] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "NSWorkspace",
+  "NSRunningApplication",
+  "block2",
+  "libc",
+] }
+libc = "0.2"
+
+[[example]]
+name = "mac_probe"

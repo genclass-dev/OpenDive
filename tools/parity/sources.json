@@ -1,0 +1,163 @@
+{
+  "userAgent": "Mozilla/5.0 (compatible; feed-watcher/1.0)",
+  "robotsToken": "feed-watcher",
+  "keywords": ["skydive"],
+  "sources": [
+    {
+      "id": "changelog-rss",
+      "name": "the ChatGPT and Codex changelog feed",
+      "url": "https://learn.chatgpt.com/docs/changelog/rss.xml",
+      "page": "https://learn.chatgpt.com/docs/changelog",
+      "kind": "feed",
+      "role": "feature",
+      "match": "keyword",
+      "note": "Best machine-readable source: RSS 2.0, about 5 MB, one item per release with the notes in the body. Sends ETag and Last-Modified, so most runs are a 304."
+    },
+    {
+      "id": "skydive-docs",
+      "name": "the Skydive documentation page",
+      "url": "https://learn.chatgpt.com/docs/features/skydive.md",
+      "page": "https://learn.chatgpt.com/docs/features/skydive",
+      "kind": "markdown",
+      "role": "feature",
+      "match": "all",
+      "note": "Markdown twin of the Skydive docs page, a few KB and byte-stable. Every section is about Skydive, so any changed section is delivered."
+    },
+    {
+      "id": "help-skydive",
+      "name": "the Help Center article on using Skydive",
+      "url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+      "kind": "html",
+      "role": "feature",
+      "match": "all",
+      "note": "Server-rendered help article. The whole page differs on every request, so only the article element is read and relative 'updated N hours ago' labels are dropped. robots.txt asks for a 1 s crawl delay."
+    },
+    {
+      "id": "help-release-notes",
+      "name": "the ChatGPT release notes in the Help Center",
+      "url": "https://help.openai.com/en/articles/6825453-chatgpt-release-notes",
+      "kind": "html",
+      "role": "feature",
+      "match": "keyword",
+      "note": "About 1 MB of HTML, one heading per day and one per feature under it. Changes almost every working day; only entries that mention Skydive are kept."
+    },
+    {
+      "id": "help-macos-notes",
+      "name": "the ChatGPT macOS app release notes in the Help Center",
+      "url": "https://help.openai.com/en/articles/9703738-chatgpt-macos-app-release-notes",
+      "kind": "html",
+      "role": "feature",
+      "match": "keyword",
+      "note": "Stale when checked on 2026-12-15 (newest entry July 2026, no Skydive). Kept because it costs one request and would matter if it is revived."
+    },
+    {
+      "id": "help-windows-notes",
+      "name": "the ChatGPT Windows app release notes in the Help Center",
+      "url": "https://help.openai.com/en/articles/10003026-windows-app-release-notes",
+      "kind": "html",
+      "role": "feature",
+      "match": "keyword",
+      "note": "Stale when checked on 2026-12-15 and without Skydive. Kept because a Windows release of Skydive would likely show here, and OpenDive ships for Windows."
+    },
+    {
+      "id": "docs-whats-new",
+      "name": "the What's new digest of the ChatGPT docs",
+      "url": "https://learn.chatgpt.com/docs/whats-new.md",
+      "page": "https://learn.chatgpt.com/docs/whats-new",
+      "kind": "markdown",
+      "role": "feature",
+      "match": "keyword",
+      "note": "Markdown digest with one heading per day and one per feature. No feed exists for it."
+    },
+    {
+      "id": "openai-news",
+      "name": "the OpenAI news feed",
+      "url": "https://openai.com/news/rss.xml",
+      "page": "https://openai.com/news/",
+      "kind": "feed",
+      "role": "feature",
+      "match": "keyword",
+      "note": "Announcement feed: title, short description and link, no full text. lastBuildDate moves on every site build, so items are compared, never the file."
+    },
+    {
+      "id": "openai-release-notes",
+      "name": "the OpenAI product release notes feed",
+      "url": "https://openai.com/products/release-notes/rss.xml",
+      "page": "https://openai.com/products/release-notes/",
+      "kind": "feed",
+      "role": "feature",
+      "match": "keyword",
+      "note": "Aggregated release notes for ChatGPT, Codex and the API with stable item ids. Lagged the other sources by a day or more at launch."
+    },
+    {
+      "id": "api-changelog",
+      "name": "the OpenAI API changelog",
+      "url": "https://developers.openai.com/api/docs/changelog.md",
+      "page": "https://developers.openai.com/api/docs/changelog",
+      "kind": "markdown",
+      "role": "feature",
+      "match": "keyword",
+      "note": "Markdown version of the API changelog (it has no real feed). This is where an API release of the Skydive model would show."
+    },
+    {
+      "id": "community-tag",
+      "name": "the community forum's skydive tag feed",
+      "url": "https://community.openai.com/tag/skydive.rss",
+      "page": "https://community.openai.com/tag/skydive",
+      "kind": "feed",
+      "role": "feature",
+      "match": "keyword",
+      "categories": ["Announcements"],
+      "note": "Discourse RSS of topics tagged skydive. Only topics in the staff-only Announcements category are read; user posts in other categories are ignored."
+    },
+    {
+      "id": "community-announcements",
+      "enabled": false,
+      "url": "https://community.openai.com/c/announcements/6.rss",
+      "note": "Not polled: the forum's robots.txt disallows /c/*.rss (checked 2026-12-15). The tag feed above carries the same staff announcements and is allowed."
+    },
+    {
+      "id": "youtube",
+      "enabled": false,
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCXZCJLdBC09xxGZ6gcdrc6A",
+      "note": "Not polled: YouTube's robots.txt disallows /feeds/videos.xml (checked 2026-12-15), and a video title is not a specification anyway."
+    },
+    {
+      "id": "system-cards",
+      "name": "the OpenAI system card site map",
+      "url": "https://deploymentsafety.openai.com/sitemap.xml",
+      "page": "https://deploymentsafety.openai.com/",
+      "kind": "sitemap",
+      "role": "hint",
+      "match": "keyword",
+      "note": "New page addresses containing 'skydive' show that a system card gained a Skydive part. Safety documentation, not a feature list, so a hint only."
+    },
+    {
+      "id": "app-builds",
+      "name": "the ChatGPT desktop app update feed",
+      "url": "https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+      "kind": "feed",
+      "role": "hint",
+      "match": "all",
+      "note": "Sparkle appcast: build numbers and dates only, no notes. A new build says that something shipped, never what, so a hint only. Only this XML is read; no app archive is ever downloaded."
+    },
+    {
+      "id": "status",
+      "enabled": false,
+      "url": "https://status.openai.com/history.rss",
+      "note": "Not polled: the status page has no Skydive component and reports outages, not features."
+    },
+    {
+      "id": "developers-rss",
+      "enabled": false,
+      "url": "https://developers.openai.com/rss.xml",
+      "note": "Not polled: advertised by the API changelog page but it is a resources feed without changelog entries (newest item May 2026 when checked)."
+    },
+    {
+      "id": "x-accounts",
+      "enabled": false,
+      "url": "https://x.com/OpenAI",
+      "note": "Not polled: needs JavaScript or a paid API, and an unauthenticated 200 does not prove an account is official."
+    }
+  ]
+}

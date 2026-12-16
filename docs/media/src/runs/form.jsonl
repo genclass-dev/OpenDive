@@ -1,0 +1,19 @@
+{"t":0.0,"e":{"Phase":"Thinking"}}
+{"t":0.2,"e":{"Say":{"who":"User","text":"Fill in the contact form: first name Ada, last name Lovelace, email ada@example.com, city London, phone 555-0100, then press Save contact"}}}
+{"t":576.3,"e":{"Phase":"Acting"}}
+{"t":666.8,"e":{"Action":{"line":"type 1 \"Ada\"","ok":true,"detail":"","ms":90}}}
+{"t":666.9,"e":{"Phase":"Acting"}}
+{"t":769.7,"e":{"Action":{"line":"type 2 \"Lovelace\"","ok":true,"detail":"","ms":103}}}
+{"t":769.8,"e":{"Phase":"Acting"}}
+{"t":875.9,"e":{"Action":{"line":"type 3 \"ada@example.com\"","ok":true,"detail":"","ms":106}}}
+{"t":876.0,"e":{"Phase":"Acting"}}
+{"t":982.0,"e":{"Action":{"line":"type 4 \"London\"","ok":true,"detail":"","ms":106}}}
+{"t":982.2,"e":{"Phase":"Acting"}}
+{"t":1085.2,"e":{"Action":{"line":"type 5 \"555-0100\"","ok":true,"detail":"","ms":104}}}
+{"t":1085.3,"e":{"Phase":"Acting"}}
+{"t":1143.8,"e":{"Action":{"line":"click 7","ok":true,"detail":"","ms":58}}}
+{"t":1143.9,"e":{"Say":{"who":"Agent","text":"Saved the contact for Ada Lovelace."}}}
+{"t":1143.9,"e":{"Action":{"line":"done \"Saved the contact for Ada Lovelace.\"","ok":true,"detail":"","ms":0}}}
+{"t":1143.9,"e":{"Turn":{"turn":1,"snapshot_ms":15.114,"encode_ms":0.1,"observation":"full","observation_chars":259,"first_text_ms":559.156,"first_action_ms":561.053,"actions":7,"exec_ms":567.0,"turn_ms":1128.589,"input_tokens":1355,"cached_input_tokens":1352,"output_tokens":55}}}
+{"t":1144.0,"e":{"Phase":"Done"}}
+{"t":1144.0,"e":{"Finished":{"status":"Done","summary":"Saved the contact for Ada Lovelace.","turns":1,"actions":6,"total_ms":1144}}}

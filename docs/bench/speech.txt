@@ -1,0 +1,135 @@
+Speech to action, raw output of: speech_bench --runs 5 --mode all --release-ms 150 (crates/voice/examples/speech_bench.rs)
+Measured on 15 December 2026 on the practice desktop. The requests were computer-generated speech played at speaking pace:
+  settings (2.4 s)  "Turn on Dark Mode and turn off Bluetooth"
+  tabs (2.7 s)      "Go to the Billing tab and change the plan to Team"
+  note (4.5 s)      "Create a new note titled Groceries with the body: milk, eggs, bread"
+All times are milliseconds after the last sound of the request. The talk key is released 150 ms after it.
+
+model: openai:gpt-6.1-terra
+recognisers: gpt-live-transcribe (streaming) / gpt-transcribe (upload)
+round 1 settings  early start + check      final + 881 ms  first action +1435 ms  done + 1572 ms  ok [Hit x1] heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +131 early start +404 (last +404) released/ended +131 final +881 go +881; model: first text 1025 ms, first action ready 1031 ms after asking
+round 1 settings  streaming + early start  final + 727 ms  first action +1081 ms  done + 1236 ms  ok [Hit x1] heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +132 early start +376 (last +376) released/ended +132 final +727 go +727; model: first text 705 ms, first action ready 705 ms after asking
+round 1 settings  streaming                final + 681 ms  first action +1456 ms  done + 1591 ms  ok  heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +132 early start - (last -) released/ended +132 final +681 go +681; model: first text 758 ms, first action ready 760 ms after asking
+round 1 settings  upload when done         final + 812 ms  first action +1345 ms  done + 1481 ms  ok  heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +132 early start - (last -) released/ended +132 final +812 go +812; model: first text 518 ms, first action ready 518 ms after asking
+round 1 tabs      early start + check      final + 553 ms  first action + 883 ms  done + 2031 ms  ok [Hit by check x1] heard: "Go to the Billing tab and change the plan to Team."
+          pause noticed +142 early start +392 (last +392) released/ended +142 final +553 go +553; model: first text 486 ms, first action ready 491 ms after asking
+round 1 tabs      streaming + early start  final + 694 ms  first action +1112 ms  done + 2942 ms  ok [Hit x1] heard: "Go to the billing tab and change the plan to team."
+          pause noticed +142 early start +355 (last +355) released/ended +142 final +694 go +694; model: first text 756 ms, first action ready 756 ms after asking
+round 1 tabs      streaming                final + 670 ms  first action +1205 ms  done + 2525 ms  ok  heard: "Go to the billing tab and change the plan to team."
+          pause noticed +142 early start - (last -) released/ended +142 final +670 go +670; model: first text 520 ms, first action ready 520 ms after asking
+round 1 tabs      upload when done         final + 931 ms  first action +1465 ms  done + 2257 ms  ok  heard: "Go to the Billing tab and change the plan to Team."
+          pause noticed +142 early start - (last -) released/ended +142 final +931 go +931; model: first text 516 ms, first action ready 518 ms after asking
+round 1 note      early start + check      final + 824 ms  first action +1057 ms  done + 2236 ms  ok [Hit x1] heard: "Create a new note titled Groceries with the body Milk, Eggs, Bread,"
+          pause noticed +143 early start +514 (last +514) released/ended +143 final +824 go +824; model: first text 543 ms, first action ready 543 ms after asking
+round 1 note      streaming + early start  final + 792 ms  first action +1191 ms  done + 1539 ms  ok [Hit x1] heard: "Create a new note titled Groceries with the body Milk, Eggs, Bread,"
+          pause noticed +141 early start +555 (last +555) released/ended +141 final +792 go +792; model: first text 636 ms, first action ready 636 ms after asking
+round 1 note      streaming                final + 628 ms  first action +1045 ms  done + 1970 ms  ok  heard: "Create a new note titled Groceries with the body Milk, Eggs, Bread,"
+          pause noticed +141 early start - (last -) released/ended +141 final +628 go +628; model: first text 402 ms, first action ready 402 ms after asking
+round 1 note      upload when done         final + 769 ms  first action +1270 ms  done + 2291 ms  ok  heard: "Create a new note titled Groceries with the body, milk, eggs, bread."
+          pause noticed +142 early start - (last -) released/ended +142 final +769 go +769; model: first text 482 ms, first action ready 486 ms after asking
+round 2 settings  early start + check      final + 649 ms  first action + 821 ms  done +  961 ms  ok [Hit x1] heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +132 early start +317 (last +317) released/ended +132 final +649 go +649; model: first text 498 ms, first action ready 504 ms after asking
+round 2 settings  streaming + early start  final + 566 ms  first action + 846 ms  done +  981 ms  ok [Hit x1] heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +131 early start +289 (last +289) released/ended +131 final +566 go +566; model: first text 557 ms, first action ready 557 ms after asking
+round 2 settings  streaming                final + 645 ms  first action +1186 ms  done + 1320 ms  ok  heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +133 early start - (last -) released/ended +133 final +645 go +645; model: first text 513 ms, first action ready 527 ms after asking
+round 2 settings  upload when done         final + 509 ms  first action +1008 ms  done + 1147 ms  ok  heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +132 early start - (last -) released/ended +132 final +509 go +509; model: first text 483 ms, first action ready 483 ms after asking
+round 2 tabs      early start + check      final + 650 ms  first action + 865 ms  done + 2308 ms  ok [Hit by check x1] heard: "Go to the Billing tab and change the plan to Team."
+          pause noticed +142 early start +362 (last +362) released/ended +142 final +650 go +650; model: first text 498 ms, first action ready 503 ms after asking
+round 2 tabs      streaming + early start  final + 885 ms  first action + 970 ms  done + 2610 ms  ok [Hit x2] heard: "Go to the billing tab and change the plan to team."
+          pause noticed +143 early start +394 (last +457) released/ended +143 final +885 go +885; model: first text 512 ms, first action ready 512 ms after asking
+round 2 tabs      streaming                final + 901 ms  first action +1574 ms  done + 2543 ms  ok  heard: "Go to the billing tab and change the plan to team."
+          pause noticed +142 early start - (last -) released/ended +142 final +901 go +901; model: first text 630 ms, first action ready 658 ms after asking
+round 2 tabs      upload when done         final + 435 ms  first action + 899 ms  done + 1515 ms  ok  heard: "Go to the Billing tab and change the plan to Team."
+          pause noticed +142 early start - (last -) released/ended +142 final +435 go +435; model: first text 451 ms, first action ready 451 ms after asking
+round 2 note      early start + check      final + 460 ms  first action + 852 ms  done + 1735 ms  ok [Hit by check x1] heard: "Create a new note titled Groceries with the body, milk, eggs, bread."
+          pause noticed +142 early start +394 (last +394) released/ended +142 final +460 go +460; model: first text 454 ms, first action ready 458 ms after asking
+round 2 note      streaming + early start  final + 797 ms  first action + 998 ms  done + 1855 ms  ok [Hit x1] heard: "Create a new note titled Groceries with the body Milk, Eggs, Bread,"
+          pause noticed +142 early start +489 (last +489) released/ended +142 final +797 go +797; model: first text 436 ms, first action ready 508 ms after asking
+round 2 note      streaming                final + 594 ms  first action +1034 ms  done + 1372 ms  ok  heard: "Create a new note titled Groceries with the body Milk, Eggs, Bread,"
+          pause noticed +142 early start - (last -) released/ended +142 final +594 go +594; model: first text 420 ms, first action ready 425 ms after asking
+round 2 note      upload when done         final + 810 ms  first action +1364 ms  done + 2271 ms  ok  heard: "Create a new note titled Groceries with the body, milk, eggs, bread."
+          pause noticed +141 early start - (last -) released/ended +141 final +810 go +810; model: first text 528 ms, first action ready 539 ms after asking
+round 3 settings  early start + check      final + 458 ms  first action + 867 ms  done + 1005 ms  ok [Hit by check x1] heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +131 early start +341 (last +341) released/ended +131 final +458 go +458; model: first text 526 ms, first action ready 526 ms after asking
+round 3 settings  streaming + early start  final + 655 ms  first action + 740 ms  done +  875 ms  ok [Hit x1] heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +131 early start +322 (last +322) released/ended +131 final +655 go +655; model: first text 413 ms, first action ready 418 ms after asking
+round 3 settings  streaming                final + 806 ms  first action +1465 ms  done + 1604 ms  ok  heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +131 early start - (last -) released/ended +131 final +806 go +806; model: first text 629 ms, first action ready 644 ms after asking
+round 3 settings  upload when done         final +1068 ms  first action +1566 ms  done + 1705 ms  ok  heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +132 early start - (last -) released/ended +132 final +1068 go +1068; model: first text 473 ms, first action ready 482 ms after asking
+round 3 tabs      early start + check      final + 499 ms  first action + 975 ms  done + 1780 ms  ok [Hit by check x1] heard: "Go to the Billing tab and change the plan to Team."
+          pause noticed +141 early start +452 (last +452) released/ended +141 final +499 go +499; model: first text 517 ms, first action ready 522 ms after asking
+round 3 tabs      streaming + early start  final + 887 ms  first action + 968 ms  done + 2044 ms  ok [Hit x2] heard: "Go to the billing tab and change the plan to team."
+          pause noticed +142 early start +395 (last +445) released/ended +142 final +887 go +887; model: first text 523 ms, first action ready 523 ms after asking
+round 3 tabs      streaming                final + 747 ms  first action +1315 ms  done + 2802 ms  ok  heard: "Go to the billing tab and change the plan to team."
+          pause noticed +142 early start - (last -) released/ended +142 final +747 go +747; model: first text 553 ms, first action ready 555 ms after asking
+round 3 tabs      upload when done         final + 588 ms  first action +1114 ms  done + 1935 ms  ok  heard: "Go to the Billing tab and change the plan to Team."
+          pause noticed +142 early start - (last -) released/ended +142 final +588 go +588; model: first text 511 ms, first action ready 511 ms after asking
+round 3 note      early start + check      final + 457 ms  first action + 924 ms  done + 1805 ms  ok [Hit by check x1] heard: "Create a new note titled Groceries with the body, milk, eggs, bread."
+          pause noticed +142 early start +448 (last +448) released/ended +142 final +457 go +457; model: first text 471 ms, first action ready 475 ms after asking
+round 3 note      streaming + early start  final + 724 ms  first action +1064 ms  done + 1911 ms  ok [Hit x1] heard: "Create a new note titled Groceries with the body Milk, Eggs, Bread,"
+          pause noticed +141 early start +546 (last +546) released/ended +141 final +724 go +724; model: first text 518 ms, first action ready 518 ms after asking
+round 3 note      streaming                final + 828 ms  first action +1580 ms  done + 2484 ms  ok  heard: "Create a new note titled Groceries with the body Milk, Eggs, Bread,"
+          pause noticed +143 early start - (last -) released/ended +143 final +828 go +828; model: first text 684 ms, first action ready 737 ms after asking
+round 3 note      upload when done         final + 513 ms  first action +1002 ms  done + 2076 ms  ok  heard: "Create a new note titled Groceries with the body, milk, eggs, bread."
+          pause noticed +142 early start - (last -) released/ended +142 final +513 go +513; model: first text 471 ms, first action ready 474 ms after asking
+round 4 settings  early start + check      final + 462 ms  first action + 812 ms  done +  948 ms  ok [Hit by check x1] heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +132 early start +358 (last +358) released/ended +132 final +462 go +462; model: first text 450 ms, first action ready 453 ms after asking
+round 4 settings  streaming + early start  final + 598 ms  first action + 722 ms  done +  859 ms  ok [Hit x1] heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +131 early start +302 (last +302) released/ended +131 final +598 go +598; model: first text 418 ms, first action ready 420 ms after asking
+round 4 settings  streaming                final + 604 ms  first action +1025 ms  done + 1210 ms  ok  heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +133 early start - (last -) released/ended +133 final +604 go +604; model: first text 404 ms, first action ready 406 ms after asking
+round 4 settings  upload when done         final + 554 ms  first action +1026 ms  done + 1164 ms  ok  heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +131 early start - (last -) released/ended +131 final +554 go +554; model: first text 452 ms, first action ready 456 ms after asking
+round 4 tabs      early start + check      final + 433 ms  first action +1013 ms  done + 2153 ms  ok [Hit by check x1] heard: "Go to the Billing tab and change the plan to Team."
+          pause noticed +142 early start +430 (last +430) released/ended +142 final +433 go +433; model: first text 583 ms, first action ready 583 ms after asking
+round 4 tabs      streaming + early start  final + 833 ms  first action + 884 ms  done + 2231 ms  ok [Hit x1] heard: "Go to the billing tab and change the plan to team."
+          pause noticed +141 early start +398 (last +398) released/ended +141 final +833 go +833; model: first text 481 ms, first action ready 486 ms after asking
+round 4 tabs      streaming                final + 809 ms  first action +1371 ms  done + 2454 ms  ok  heard: "Go to the billing tab and change the plan to team."
+          pause noticed +142 early start - (last -) released/ended +142 final +809 go +809; model: first text 537 ms, first action ready 546 ms after asking
+round 4 tabs      upload when done         final + 430 ms  first action + 969 ms  done + 1702 ms  ok  heard: "Go to the Billing tab and change the plan to Team."
+          pause noticed +142 early start - (last -) released/ended +142 final +430 go +430; model: first text 518 ms, first action ready 524 ms after asking
+round 4 note      early start + check      final + 722 ms  first action + 942 ms  done + 1848 ms  ok [Hit x2] heard: "Create a new note titled Groceries with the body. Milk, Eggs, Bread,"
+          pause noticed +143 early start -1077 (last +446) released/ended +143 final +722 go +722; model: first text 489 ms, first action ready 495 ms after asking
+round 4 note      streaming + early start  final + 723 ms  first action + 940 ms  done + 1926 ms  ok [Hit x1] heard: "Create a new note titled Groceries with the body Milk, Eggs, Bread,"
+          pause noticed +141 early start +451 (last +451) released/ended +141 final +723 go +723; model: first text 484 ms, first action ready 489 ms after asking
+round 4 note      streaming                final + 592 ms  first action +1208 ms  done + 2307 ms  ok  heard: "Create a new note titled Groceries with the body Milk, Eggs, Bread,"
+          pause noticed +143 early start - (last -) released/ended +143 final +592 go +592; model: first text 598 ms, first action ready 598 ms after asking
+round 4 note      upload when done         final + 598 ms  first action +1103 ms  done + 2080 ms  ok  heard: "Create a new note titled Groceries with the body, milk, eggs, bread."
+          pause noticed +144 early start - (last -) released/ended +144 final +598 go +598; model: first text 482 ms, first action ready 487 ms after asking
+round 5 settings  early start + check      final + 610 ms  first action + 819 ms  done +  968 ms  ok [Hit by check x1] heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +132 early start +379 (last +379) released/ended +132 final +610 go +610; model: first text 435 ms, first action ready 439 ms after asking
+round 5 settings  streaming + early start  final + 939 ms  first action + 942 ms  done + 1089 ms  ok [Hit x1] heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +134 early start +390 (last +390) released/ended +134 final +939 go +939; model: first text 552 ms, first action ready 552 ms after asking
+round 5 settings  streaming                final + 722 ms  first action +1322 ms  done + 1465 ms  ok  heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +133 early start - (last -) released/ended +133 final +722 go +722; model: first text 582 ms, first action ready 582 ms after asking
+round 5 settings  upload when done         final + 675 ms  first action +1235 ms  done + 1368 ms  ok  heard: "Turn on dark mode and turn off Bluetooth."
+          pause noticed +132 early start - (last -) released/ended +132 final +675 go +675; model: first text 545 ms, first action ready 545 ms after asking
+round 5 tabs      early start + check      final + 731 ms  first action +1048 ms  done + 3013 ms  ok [Hit by check x1] heard: "Go to the Billing tab and change the plan to Team."
+          pause noticed +142 early start +457 (last +457) released/ended +142 final +731 go +731; model: first text 590 ms, first action ready 591 ms after asking
+round 5 tabs      streaming + early start  final + 776 ms  first action + 955 ms  done + 4134 ms  ok [Hit x1] heard: "Go to the billing tab and change the plan to team."
+          pause noticed +142 early start +400 (last +400) released/ended +142 final +776 go +776; model: first text 552 ms, first action ready 555 ms after asking
+round 5 tabs      streaming                final + 854 ms  first action +1332 ms  done + 2790 ms  ok  heard: "Go to the billing tab and change the plan to team."
+          pause noticed +142 early start - (last -) released/ended +142 final +854 go +854; model: first text 454 ms, first action ready 463 ms after asking
+round 5 tabs      upload when done         final + 575 ms  first action +1287 ms  done + 1972 ms  ok  heard: "Go to the Billing tab and change the plan to Team."
+          pause noticed +142 early start - (last -) released/ended +142 final +575 go +575; model: first text 697 ms, first action ready 697 ms after asking
+round 5 note      early start + check      final + 600 ms  first action +1175 ms  done + 1513 ms  FAILED [Hit by check x1] heard: "Create a new note titled Groceries with the body, milk, eggs, bread."
+          pause noticed +142 early start +532 (last +532) released/ended +142 final +600 go +600; model: first text 639 ms, first action ready 642 ms after asking; ended Done: Created the note groceries. / check: Some("title is \"groceries\"")
+round 5 note      streaming + early start  final + 876 ms  first action +1033 ms  done + 1960 ms  ok [Hit x1] heard: "Create a new note titled Groceries with the body Milk, Eggs, Bread,"
+          pause noticed +143 early start +511 (last +511) released/ended +143 final +876 go +876; model: first text 522 ms, first action ready 522 ms after asking
+round 5 note      streaming                final + 821 ms  first action +1312 ms  done + 2639 ms  ok  heard: "Create a new note titled Groceries with the body. Milk, Eggs, Bread,"
+          pause noticed +141 early start - (last -) released/ended +141 final +821 go +821; model: first text 475 ms, first action ready 478 ms after asking
+round 5 note      upload when done         final + 604 ms  first action +1221 ms  done + 2149 ms  ok  heard: "Create a new note titled Groceries with the body, milk, eggs, bread."
+          pause noticed +143 early start - (last -) released/ended +143 final +604 go +604; model: first text 596 ms, first action ready 598 ms after asking
+
+after the end of speech (median of 15 runs each):
+  early start + check      final text + 600 ms   first action + 924 ms   task done + 1805 ms   14/15 correct
+  streaming + early start  final text + 776 ms   first action + 968 ms   task done + 1911 ms   15/15 correct
+  streaming                final text + 722 ms   first action +1315 ms   task done + 2307 ms   15/15 correct
+  upload when done         final text + 598 ms   first action +1221 ms   task done + 1935 ms   15/15 correct

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Example app</title>
+    <item><title>26.1212.32238</title><pubDate>Tue, 15 Dec 2026 08:30:00 +0000</pubDate><sparkle:version>32238</sparkle:version><sparkle:shortVersionString>26.1212.32238</sparkle:shortVersionString><enclosure url="https://cdn.example.test/app-32238.zip" length="1" type="application/octet-stream"/></item>
+    <item><title>26.1212.21740</title><pubDate>Mon, 14 Dec 2026 16:45:00 +0000</pubDate><sparkle:version>21740</sparkle:version><sparkle:shortVersionString>26.1212.21740</sparkle:shortVersionString><enclosure url="https://cdn.example.test/app-21740.zip" length="1" type="application/octet-stream"/></item>
+  </channel>
+</rss>

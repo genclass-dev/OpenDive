@@ -1,0 +1,18 @@
+/target
+/target-*
+**/node_modules
+**/dist
+.DS_Store
+*.log
+
+# secrets never belong here
+*.key
+*.pem
+*.p12
+*.p8
+*.pfx
+.env
+.env.*
+
+# working notes, not part of the project
+/internal/
