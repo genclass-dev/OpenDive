@@ -3,6 +3,7 @@
 
 pub mod config;
 pub mod doctor;
+pub mod habits;
 pub mod keys;
 pub mod update;
 pub mod voice;
@@ -50,7 +51,17 @@ impl Runtime {
     pub fn new(cfg: Config, overlay: Arc<dyn Overlay>) -> Result<Self> {
         let platform = native_platform()?;
         let model = build_model(&cfg)?;
-        Ok(Self::with_parts(cfg, platform, model, overlay))
+        Ok(Self::with_parts(cfg, platform, model, overlay).remembering())
+    }
+
+    /// For the real screen: a request done before starts from memory, unless the settings say
+    /// not to remember. Practice desktops are left without a memory.
+    pub fn remembering(self) -> Self {
+        if self.cfg.remember {
+            self.engine
+                .remember_in(Arc::new(habits::FileHabits::open()));
+        }
+        self
     }
 
     pub fn with_parts(

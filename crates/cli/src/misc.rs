@@ -378,6 +378,26 @@ fn models_widths() -> (usize, usize, usize) {
     widths
 }
 
+/// `opendive forget`: drop everything remembered about earlier requests.
+pub fn forget_cmd(ui: Ui) -> i32 {
+    let store = opendive_runtime::habits::FileHabits::open();
+    let n = store.clear();
+    if ui.json {
+        println!("{}", serde_json::json!({ "forgotten": n }));
+    } else if n == 0 {
+        println!("Nothing was remembered.");
+    } else {
+        println!(
+            "{} forgot how {} request{} {} carried out",
+            ui.ok(),
+            n,
+            if n == 1 { "" } else { "s" },
+            if n == 1 { "was" } else { "were" }
+        );
+    }
+    0
+}
+
 pub fn models_cmd(ui: Ui) -> i32 {
     let (name_w, model_w, var_w) = models_widths();
     println!(

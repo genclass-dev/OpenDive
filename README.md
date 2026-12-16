@@ -252,6 +252,51 @@ Skydive itself, so there is no head-to-head number here.
 (on OpenAI that is the fast service tier, billed at a premium) and shortens the settle waits.
 `--pointer careful|normal|quick` sets how the on-screen pointer moves.
 
+## The second time is instant
+
+The slow part of every agent is waiting for the model. OpenDive skips that wait for things it
+has done before. When a request is carried out, the steps of the model's first reply that
+worked are remembered under the request's words. When the same words come again:
+
+- **On the same screen, all of it runs from memory.** Same app, same window, same controls in
+  the same state: the model was given exactly this before, and this is what it answered.
+- **On any other screen, the opening steps run from memory.** Opening an app or an address,
+  and the keys and typing that follow, do not depend on the screen. They start at once, and
+  the model is asked only when there is something new to look at.
+
+| Six practice tasks, five rounds each | First time | Again |
+|---|---|---|
+| Done correctly | 30 of 30 | 30 of 30 |
+| First action | 775 ms | **0.01 ms** |
+| Whole task | 1,552 ms | 680 ms |
+| Runs that needed no model at all | 0 | 15 of 30 |
+
+Medians, measured on 15 December 2026 with gpt-6.1-terra on OpenAI's fast service tier; every
+run is in [docs/bench/again.txt](docs/bench/again.txt). See it yourself:
+
+```bash
+opendive demo settings --again
+```
+
+What that table is and is not. A practice desktop starts from the same screen every time, so
+there the whole first reply can be reused. A real desktop rarely looks exactly the same twice,
+so there it is usually the opening steps that are instant, and the model takes over from the
+screen they lead to. A request the model has never seen is as fast as the model, no faster.
+
+It stays careful:
+
+- Remembered steps go through the same safety checks as the model's, every time.
+- A step is remembered by the name of what it touched, never by a position or an id.
+- Nothing is remembered from a reply that may have depended on a picture (what the camera
+  showed then is not what it shows now), from a request that points at something ("it", "that
+  one", "again"), or from a task you interrupted, corrected or stopped.
+- A remembered step that fails, or a task you stop, drops that memory, and the model is asked.
+
+The memory is a file on your computer (`habits.json`, next to the settings, readable only by
+you): the words of each request and the action lines that carried it out, which can include
+text that was typed for you. `opendive forget` empties it, `--no-remember` ignores it for one
+run, and `remember = false` in the settings file turns it off.
+
 ## It sees what text cannot say
 
 The text listing names every button and field exactly, but it cannot say what a photo, a
@@ -422,7 +467,8 @@ If you try it on Windows, an issue with what you saw is the most useful thing yo
 | `opendive doctor` | Check permissions, screen reading speed and the model connection |
 | `opendive state` | Print what the model would read about the screen right now |
 | `opendive listen` | Say tasks instead of typing them, and talk over them while they run (`--once`, `--no-interrupt`, `--file clip.wav`, `--practice note`) |
-| `opendive demo [scenario]` | Watch your model do one practice task (`note`, `settings`, `export`, `search`, `form`, `tabs` or `look`) on a practice desktop |
+| `opendive demo [scenario]` | Watch your model do one practice task (`note`, `settings`, `export`, `search`, `form`, `tabs` or `look`) on a practice desktop; `--again` repeats it from memory |
+| `opendive forget` | Forget how earlier requests were carried out |
 | `opendive bench` | Time your model on the practice tasks |
 | `opendive key set\|rm\|list` | Manage saved keys |
 | `opendive config [--init]` | Show the settings, or write the settings file |
@@ -430,14 +476,16 @@ If you try it on Windows, an issue with what you saw is the most useful thing yo
 | `opendive update` | Move to the newest release |
 
 Useful flags: `--provider`, `--model`, `--base-url`, `--speed default|fastest`,
-`--vision off|auto|always`, `--no-review`, `--no-overlay`, `--timing`, `--json`.
+`--vision off|auto|always`, `--no-review`, `--no-overlay`, `--no-remember`, `--timing`,
+`--json`.
 
 A task always starts with `opendive run "…"` or from the prompt of bare `opendive`. A first
 word that is not one of the commands above is an error, not a task.
 
 The settings file holds the same choices, in lower case: `speed = "fastest"`,
-`vision = "auto"`, `review_seconds = 3`, `auto_update = true`. `opendive config` prints the
-settings and where the file is; `opendive config --init` writes it.
+`vision = "auto"`, `review_seconds = 3`, `remember = true`, `auto_update = true`.
+`opendive config` prints the settings and where the file is; `opendive config --init` writes
+it.
 
 ## Build from source
 

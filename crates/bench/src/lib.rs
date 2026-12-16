@@ -10,6 +10,7 @@ use opendive_core::engine::{
     Engine, EngineConfig, EngineEvent, Outcome, Status, TurnTiming, Vision,
 };
 use opendive_core::fake::{FakePlatform, Scene, ScriptModel};
+use opendive_core::habit::HabitStore;
 use opendive_core::model::ModelProvider;
 use opendive_core::overlay::NullOverlay;
 use opendive_core::types::{Flags, Input, Key, Rect, Role};
@@ -82,6 +83,18 @@ pub async fn run_observed(
     s: &Scenario,
     model: Arc<dyn ModelProvider>,
     cfg: EngineConfig,
+    on: impl FnMut(&EngineEvent),
+) -> Report {
+    run_remembering(s, model, cfg, None, on).await
+}
+
+/// As `run_observed`, with somewhere to remember how the task was done, so that a second run
+/// given the same store starts from memory.
+pub async fn run_remembering(
+    s: &Scenario,
+    model: Arc<dyn ModelProvider>,
+    cfg: EngineConfig,
+    habits: Option<Arc<dyn HabitStore>>,
     mut on: impl FnMut(&EngineEvent),
 ) -> Report {
     let platform = (s.build)();
@@ -101,6 +114,9 @@ pub async fn run_observed(
         Arc::new(NullOverlay),
         cfg,
     );
+    if let Some(habits) = habits {
+        engine.remember_in(habits);
+    }
     let mut events = engine.subscribe();
     let handle = engine.start(s.task);
     let mut turn_timings = Vec::new();

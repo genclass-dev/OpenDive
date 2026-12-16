@@ -55,6 +55,9 @@ pub struct Config {
     pub overlay: bool,
     /// Install new versions by itself.
     pub auto_update: bool,
+    /// Remember how a request was carried out and start the same request from memory next
+    /// time, without waiting for the model. `opendive forget` clears what was remembered.
+    pub remember: bool,
     pub max_turns: u32,
     /// Standing instructions given to the model with every task.
     pub instructions: String,
@@ -256,6 +259,7 @@ impl Default for Config {
             hotkey: default_hotkey().to_string(),
             overlay: true,
             auto_update: true,
+            remember: true,
             max_turns: 60,
             instructions: String::new(),
             provider: ProviderConfig::default(),

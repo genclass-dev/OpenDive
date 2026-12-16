@@ -1,0 +1,43 @@
+Doing a request again from memory: six practice tasks, five rounds each, gpt-6.1-terra on
+OpenAI's fast service tier, 15 December 2026.
+
+Each pair is one command: the task is done once (the model is asked), then again on a fresh
+practice desktop with what the first run taught. "first action" is counted from the moment
+the request is ready to be sent, as in `opendive bench`; "turns" are requests to the model.
+
+Command: opendive --json demo <task> --again --speed fastest
+
+task      round  first: passed turns first-action whole   again: passed turns first-action whole
+note      1             yes    2         574 ms  1527 ms         yes    1          0.01 ms   964 ms
+settings  1             yes    1         624 ms   744 ms         yes    0          0.01 ms   121 ms
+export    1             yes    7         823 ms  5215 ms         yes    2          0.02 ms  1785 ms
+search    1             yes    1         839 ms  1058 ms         yes    0          0.01 ms   215 ms
+form      1             yes    1         790 ms  1391 ms         yes    0          0.04 ms   592 ms
+tabs      1             yes    2         552 ms  1578 ms         yes    1          0.01 ms   884 ms
+note      2             yes    2        1756 ms  2751 ms         yes    1          0.01 ms   917 ms
+settings  2             yes    1         610 ms   733 ms         yes    0          0.02 ms   120 ms
+export    2             yes    3         881 ms  2662 ms         yes    1          0.01 ms   892 ms
+search    2             yes    1         767 ms   982 ms         yes    0          0.02 ms   213 ms
+form      2             yes    1        1969 ms  2555 ms         yes    0          0.02 ms   599 ms
+tabs      2             yes    2        1659 ms  2537 ms         yes    1          0.01 ms   950 ms
+note      3             yes    2         775 ms  1823 ms         yes    2          0.01 ms  1722 ms
+settings  3             yes    1         565 ms   689 ms         yes    0          0.01 ms   119 ms
+export    3             yes    2         507 ms  1903 ms         yes    1          0.02 ms   958 ms
+search    3             yes    1         931 ms  1145 ms         yes    0          0.03 ms   212 ms
+form      3             yes    1         727 ms  1305 ms         yes    0          0.02 ms   588 ms
+tabs      3             yes    2         728 ms  1484 ms         yes    1          0.01 ms   768 ms
+note      4             yes    2         640 ms  1643 ms         yes    1          0.01 ms  1360 ms
+settings  4             yes    1         912 ms  1031 ms         yes    0          0.01 ms   119 ms
+export    4             yes    2         666 ms  1878 ms         yes    1          0.01 ms   886 ms
+search    4             yes    1         775 ms   992 ms         yes    0          0.02 ms   215 ms
+form      4             yes    1         820 ms  1413 ms         yes    0          0.04 ms   589 ms
+tabs      4             yes    2         956 ms  1731 ms         yes    1          0.01 ms   784 ms
+note      5             yes    2         721 ms  1669 ms         yes    1          0.01 ms   904 ms
+settings  5             yes    1         620 ms   742 ms         yes    0          0.02 ms   123 ms
+export    5             yes    2         673 ms  1985 ms         yes    1          0.02 ms   860 ms
+search    5             yes    1         792 ms  1007 ms         yes    0          0.02 ms   209 ms
+form      5             yes    1        1274 ms  1869 ms         yes    0          0.02 ms   603 ms
+tabs      5             yes    2         833 ms  1761 ms         yes    1          0.01 ms   757 ms
+
+medians: first action 775 ms, then 0.01 ms (largest 0.04 ms); whole task 1552 ms, then 680 ms
+second runs that asked the model nothing: 15 of 30

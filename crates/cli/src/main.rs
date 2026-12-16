@@ -54,6 +54,9 @@ struct Opts {
     /// Do not draw the on-screen overlay
     #[arg(long, global = true)]
     no_overlay: bool,
+    /// Do not start requests from memory, and learn nothing from this one
+    #[arg(long, global = true)]
+    no_remember: bool,
     /// Machine-readable output
     #[arg(long, global = true)]
     json: bool,
@@ -150,7 +153,12 @@ enum Cmd {
     Demo {
         /// note, settings, export, search, form, tabs or look
         scenario: Option<String>,
+        /// Do the task a second time on a fresh practice desktop, starting from memory
+        #[arg(long)]
+        again: bool,
     },
+    /// Forget how earlier requests were carried out
+    Forget,
     /// Save, remove or list API keys
     Key {
         #[command(subcommand)]
@@ -265,6 +273,9 @@ fn apply_flags(mut cfg: Config, opts: &Opts) -> Result<Config, String> {
     }
     if opts.no_overlay {
         cfg.overlay = false;
+    }
+    if opts.no_remember {
+        cfg.remember = false;
     }
     Ok(cfg)
 }
@@ -425,7 +436,8 @@ fn main() {
             },
             ui,
         )),
-        Some(Cmd::Demo { scenario }) => block_on(bench_cmd::demo(cfg, scenario, ui)),
+        Some(Cmd::Demo { scenario, again }) => block_on(bench_cmd::demo(cfg, scenario, again, ui)),
+        Some(Cmd::Forget) => misc::forget_cmd(ui),
         Some(Cmd::Key { cmd }) => misc::key_cmd(
             match cmd {
                 KeySub::Set { service } => misc::KeyCmd::Set(service),

@@ -1034,3 +1034,258 @@ async fn a_long_wait_ends_when_the_user_speaks() {
     assert!(t.elapsed().as_millis() < 2_000, "{:?}", t.elapsed());
     assert!(last_user_text(&model, 1).contains("@user forget that\n"));
 }
+
+// ---- Doing again what worked before ----
+
+use opendive_core::habit::{Habit, HabitStore, MemoryHabits};
+
+fn notes() -> FakePlatform {
+    let mut scene = Scene::new("Notes", "All Notes");
+    let new = scene.add(Role::Button, "New Note");
+    scene.add(Role::Row, "Ideas");
+    let platform = FakePlatform::new(scene);
+    platform.on_input(move |scene, hit| {
+        if hit.element == Some(new) && !scene.elements.iter().any(|e| e.label == "Title") {
+            scene.add(Role::TextField, "Title");
+        }
+    });
+    platform
+}
+
+fn remembering(
+    platform: &FakePlatform,
+    model: &Arc<ScriptModel>,
+    store: &Arc<MemoryHabits>,
+    cfg: EngineConfig,
+) -> Engine {
+    let eng = engine(platform, model, cfg);
+    eng.remember_in(store.clone());
+    eng
+}
+
+const MAKE_NOTE: &str = "click 1\ntype field \"Title\" \"Groceries\"\ndone \"made it\"\n";
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_request_done_before_on_the_same_screen_runs_without_asking_the_model() {
+    let store = Arc::new(MemoryHabits::new());
+
+    // The first time, the model is asked.
+    let platform = notes();
+    let model = Arc::new(ScriptModel::new([MAKE_NOTE]));
+    let out = remembering(&platform, &model, &store, cfg())
+        .start("Make a note called Groceries")
+        .await
+        .unwrap();
+    assert_eq!((out.status, out.turns), (Status::Done, 1));
+    let habit = store
+        .find("make a note called groceries")
+        .expect("it was learned");
+    // The id became the name it stood for.
+    assert_eq!(
+        habit.lines,
+        [
+            "click btn \"New Note\"",
+            "type field \"Title\" \"Groceries\"",
+            "done \"made it\""
+        ]
+    );
+    assert_eq!(habit.launch, 0, "none of it can run from just any screen");
+
+    // The second time, on the same screen, said a little differently: no model at all.
+    let platform = notes();
+    let model = Arc::new(ScriptModel::new(Vec::<String>::new()));
+    let eng = remembering(&platform, &model, &store, cfg());
+    let mut events = eng.subscribe();
+    let out = eng.start("make a note called groceries.").await.unwrap();
+    assert_eq!(out.status, Status::Done);
+    assert_eq!(out.summary, "made it");
+    assert_eq!(out.turns, 0);
+    assert!(model.requests().is_empty(), "the model was not asked");
+    let title = platform
+        .scene()
+        .elements
+        .iter()
+        .find(|e| e.label == "Title")
+        .and_then(|e| e.value.clone());
+    assert_eq!(title.as_deref(), Some("Groceries"));
+    let mut said_so = false;
+    while let Ok(ev) = events.try_recv() {
+        said_so |= matches!(&ev, EngineEvent::Note(n) if n.starts_with("done before"));
+    }
+    assert!(said_so, "the user is told it came from memory");
+    assert_eq!(store.find("make a note called groceries").unwrap().uses, 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn on_another_screen_the_model_is_asked_as_usual() {
+    let store = Arc::new(MemoryHabits::new());
+    let platform = notes();
+    let model = Arc::new(ScriptModel::new([MAKE_NOTE]));
+    remembering(&platform, &model, &store, cfg())
+        .start("make a note called Groceries")
+        .await
+        .unwrap();
+
+    // The same words, but there is one more note in the list now.
+    let platform = notes();
+    platform.edit(|scene| {
+        scene.add(Role::Row, "Shopping");
+    });
+    let model = Arc::new(ScriptModel::new(["done \"nothing to do\"\n"]));
+    let out = remembering(&platform, &model, &store, cfg())
+        .start("make a note called Groceries")
+        .await
+        .unwrap();
+    assert_eq!((out.status, out.turns), (Status::Done, 1));
+    assert_eq!(model.requests().len(), 1);
+    assert!(platform.inputs().is_empty(), "nothing ran from memory");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn opening_things_runs_from_memory_on_any_screen_and_then_the_model_takes_over() {
+    let store = Arc::new(MemoryHabits::new());
+    let first = "open \"Safari\"\nkey cmd+l\ntype \"learn.example.edu\" enter\n";
+
+    let platform = notes();
+    let model = Arc::new(ScriptModel::new([
+        first,
+        "done \"the course page is open\"\n",
+    ]));
+    let out = remembering(&platform, &model, &store, cfg())
+        .start("open my course page")
+        .await
+        .unwrap();
+    assert_eq!((out.status, out.turns), (Status::Done, 2));
+    let habit = store.find("open my course page").unwrap();
+    assert_eq!(habit.lines.len(), 3, "only the first reply is kept");
+    assert_eq!(habit.launch, 3);
+
+    // Later, from a different screen: the three steps run at once, then the model looks.
+    let mut scene = Scene::new("Mail", "Inbox");
+    scene.add(Role::Button, "Compose");
+    let platform = FakePlatform::new(scene);
+    let model = Arc::new(ScriptModel::new(["done \"the course page is open\"\n"]));
+    let out = remembering(&platform, &model, &store, cfg())
+        .start("Open my course page")
+        .await
+        .unwrap();
+    assert_eq!((out.status, out.turns), (Status::Done, 1));
+    assert_eq!(platform.opened(), ["Safari"]);
+    assert_eq!(model.requests().len(), 1);
+    let asked = &model.requests()[0];
+    // The model is shown what was done for it and the screen as it is now.
+    assert_eq!(asked.messages.len(), 3);
+    assert!(asked.messages[1].text().starts_with("open \"Safari\"\n"));
+    let last = asked.messages[2].text();
+    assert!(last.contains("ok open \"Safari\"\n"), "{last}");
+    assert!(last.contains("app=\"Safari\""), "{last}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_habit_whose_step_fails_is_dropped_and_the_model_takes_over() {
+    let store = Arc::new(MemoryHabits::new());
+    store.save(Habit {
+        key: "open the report".into(),
+        lines: vec![
+            "open \"Pages\"".into(),
+            "waitfor \"Nothing like this\" 150".into(),
+        ],
+        launch: 2,
+        screen: 0,
+        uses: 4,
+    });
+    let platform = notes();
+    let model = Arc::new(ScriptModel::new(["done \"opened it another way\"\n"]));
+    let out = remembering(&platform, &model, &store, cfg())
+        .start("open the report")
+        .await
+        .unwrap();
+    assert_eq!(out.status, Status::Done);
+    assert_eq!(model.requests().len(), 1);
+    assert!(model.requests()[0]
+        .messages
+        .last()
+        .unwrap()
+        .text()
+        .contains("fail waitfor"));
+    assert!(
+        store.find("open the report").is_none(),
+        "it is not tried again"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nothing_is_learned_when_the_user_stepped_in_or_pointed_at_something() {
+    let store = Arc::new(MemoryHabits::new());
+
+    // The user changed its direction half way.
+    let platform = notes();
+    let model = Arc::new(ScriptModel::new([
+        "click 1\nask \"what should it be called?\"\n",
+        "done \"ok\"\n",
+    ]));
+    let eng = remembering(&platform, &model, &store, cfg());
+    let mut events = eng.subscribe();
+    let handle = eng.start("make a note");
+    while let Ok(ev) = events.recv().await {
+        if matches!(&ev, EngineEvent::Say { text, .. } if text.contains("called")) {
+            eng.say("Groceries");
+            break;
+        }
+    }
+    assert_eq!(handle.await.unwrap().status, Status::Done);
+    assert!(store.all().is_empty());
+
+    // "It" means something else every time.
+    let platform = notes();
+    let model = Arc::new(ScriptModel::new(["click 1\ndone \"ok\"\n"]));
+    remembering(&platform, &model, &store, cfg())
+        .start("open it again")
+        .await
+        .unwrap();
+    assert!(store.all().is_empty());
+
+    // A request that failed teaches nothing.
+    let platform = notes();
+    let model = Arc::new(ScriptModel::new(["click \"No such thing\"\n"; 6]));
+    let out = remembering(&platform, &model, &store, cfg())
+        .start("press the missing button")
+        .await
+        .unwrap();
+    assert_ne!(out.status, Status::Done);
+    assert!(store.all().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_reply_that_may_have_depended_on_a_picture_is_never_replayed_whole() {
+    let store = Arc::new(MemoryHabits::new());
+    let camera = || {
+        let mut scene = Scene::new("Camera", "Camera");
+        for name in ["Take Photo", "Effects", "Flip", "Timer"] {
+            scene.add(Role::Button, name);
+        }
+        scene.add(Role::TextField, "Answer");
+        let platform = FakePlatform::new(scene);
+        platform.set_pixels(some_pixels(), 768, 600);
+        platform
+    };
+    // What it typed came from what it saw.
+    let platform = camera();
+    let model = seeing(&["type field \"Answer\" \"two\"\ndone \"two fingers\"\n"]);
+    let out = remembering(&platform, &model, &store, auto_vision())
+        .start("how many fingers am I holding up")
+        .await
+        .unwrap();
+    assert_eq!(out.status, Status::Done);
+    assert!(store.all().is_empty(), "{:?}", store.all());
+
+    // The same request is looked at afresh.
+    let platform = camera();
+    let model = seeing(&["type field \"Answer\" \"three\"\ndone \"three fingers\"\n"]);
+    let out = remembering(&platform, &model, &store, auto_vision())
+        .start("how many fingers am I holding up")
+        .await
+        .unwrap();
+    assert_eq!(out.summary, "three fingers");
+    assert_eq!(model.requests().len(), 1);
+}

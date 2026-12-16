@@ -128,7 +128,7 @@ fn build(state: &AppState, task: &str) -> Result<Runtime, StartError> {
     }
     let model = build_model(&cfg)
         .map_err(|e| StartError::new("no_model", plain(&e), "model", "Open Settings"))?;
-    Ok(Runtime::with_parts(cfg, platform, model, overlay))
+    Ok(Runtime::with_parts(cfg, platform, model, overlay).remembering())
 }
 
 /// Send every engine event to the windows until the engine goes away.

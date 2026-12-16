@@ -19,6 +19,7 @@ use crate::action::{Action, ScrollDir, Target};
 use crate::clock::{now_ms, now_us};
 use crate::encode::{Encoder, ObsKind};
 use crate::error::{Error, Result};
+use crate::habit::{self, plain_words, Habit, HabitStore};
 use crate::model::{Message, ModelProvider, ModelRequest, ModelStats, Part};
 use crate::overlay::{MarkShape, Overlay, OverlayCmd, Phase};
 use crate::parse::{ActionParser, Line};
@@ -349,6 +350,22 @@ struct Inner {
     recent: Mutex<VecDeque<Past>>,
     /// True while a session waits for a yes or no.
     reviewing: AtomicBool,
+    /// Where what worked before is kept, when this engine remembers.
+    habits: Mutex<Option<Arc<dyn HabitStore>>>,
+}
+
+/// What is being learned from a request's first reply.
+struct Learning {
+    key: String,
+    /// The screen the reply is written for; zero when it may depend on a picture.
+    screen: u64,
+    picture: bool,
+    /// The screen itself, to tell later what was read off it.
+    snap: Snapshot,
+    lines: Vec<String>,
+    steps: Vec<Action>,
+    /// Still inside the first reply, with every line so far kept.
+    open: bool,
 }
 
 /// What became of words spoken while a session was running.
@@ -364,21 +381,6 @@ pub enum Heard {
     Declined,
     /// A change of direction, or the answer to something it asked.
     Told,
-}
-
-/// Lower case, letters and digits only, single spaces.
-fn plain_words(text: &str) -> String {
-    let mut out = String::new();
-    for word in text
-        .split(|c: char| !(c.is_alphanumeric() || c == '\''))
-        .filter(|w| !w.is_empty())
-    {
-        if !out.is_empty() {
-            out.push(' ');
-        }
-        out.push_str(&word.to_lowercase().replace('\'', ""));
-    }
-    out
 }
 
 /// Short things people say to make it stop. Longer sentences that merely contain "stop" are
@@ -478,6 +480,7 @@ impl Engine {
                 control: Mutex::new(None),
                 recent: Mutex::new(VecDeque::new()),
                 reviewing: AtomicBool::new(false),
+                habits: Mutex::new(None),
             }),
         }
     }
@@ -539,6 +542,12 @@ impl Engine {
     /// Tell the running session something: a change of direction, or the answer to its question.
     pub fn say(&self, text: impl Into<String>) {
         self.send(Ctl::Text(text.into()));
+    }
+
+    /// Remember how requests were carried out and start the same request from memory next
+    /// time (see `habit`). Off until this is called.
+    pub fn remember_in(&self, store: Arc<dyn HabitStore>) {
+        *self.inner.habits.lock() = Some(store);
     }
 
     /// Words the user spoke while a session is running. A short "stop" ends it; a yes or a no
@@ -725,6 +734,14 @@ struct Session {
     pictured: Option<(String, String)>,
     /// The request being carried out, for the record of recent requests.
     task_text: String,
+    /// What this request's first reply is teaching, when it is being learned from.
+    learning: Option<Learning>,
+    /// The habit this request was started from, to drop it if that goes wrong.
+    from_habit: Option<Habit>,
+    /// A step run from memory failed.
+    habit_failed: bool,
+    /// The user spoke, paused or took control during this request.
+    stepped_in: bool,
     pending_user: Vec<String>,
     paused: bool,
     actions_total: u32,
@@ -772,6 +789,10 @@ impl Session {
             first_look: false,
             pictured: None,
             task_text: String::new(),
+            learning: None,
+            from_habit: None,
+            habit_failed: false,
+            stepped_in: false,
             pending_user: Vec::new(),
             paused: false,
             actions_total: 0,
@@ -951,6 +972,7 @@ impl Session {
             self.flush_deferred();
         }
         self.remember(&outcome);
+        self.learn(&outcome);
         self.inner.overlay.send(OverlayCmd::ReviewClosed);
         self.inner.overlay.send(OverlayCmd::ClearMarks);
         self.phase(match outcome.status {
@@ -960,6 +982,123 @@ impl Session {
         });
         self.emit(EngineEvent::Finished(outcome.clone()));
         outcome
+    }
+
+    /// What a finished request teaches: a habit to keep, or one to drop.
+    fn learn(&mut self, outcome: &Outcome) {
+        let learning = self.learning.take();
+        let used = self.from_habit.take();
+        let Some(store) = self.inner.habits.lock().clone() else {
+            return;
+        };
+        let went_well = outcome.status == Status::Done && !self.stepped_in;
+        if let Some(mut habit) = used {
+            // It was started from memory. Keep the habit only if that went through.
+            if went_well && !self.habit_failed {
+                habit.uses += 1;
+                store.save(habit);
+            } else {
+                store.forget(&habit.key);
+            }
+            return;
+        }
+        let Some(l) = learning else { return };
+        if !went_well || l.lines.is_empty() {
+            return;
+        }
+        let launch = habit::launch_len(&l.steps, &l.snap, l.picture);
+        // Worth keeping only if some of it can ever run: all of it on its own screen, or its
+        // start from anywhere.
+        if l.screen == 0 && launch == 0 {
+            return;
+        }
+        store.save(Habit {
+            key: l.key,
+            lines: l.lines,
+            launch,
+            screen: l.screen,
+            uses: 0,
+        });
+    }
+
+    /// True when the model's reply to this screen may depend on a picture of it.
+    fn needs_eyes(&self) -> bool {
+        let cfg = &self.inner.cfg;
+        if cfg.vision == Vision::Off || !self.inner.model.supports_vision() {
+            return false;
+        }
+        if cfg.vision == Vision::Always {
+            return true;
+        }
+        let thin = self
+            .snap
+            .elements
+            .iter()
+            .filter(|e| e.role.interactive())
+            .count()
+            < 4;
+        thin || (self.inner.platform.has_pixels() && sight::blind_region(&self.snap).is_some())
+    }
+
+    /// The lines to run from memory for this request on this screen, if it was done before.
+    /// Otherwise sets up learning from the reply that is about to be asked for.
+    fn recall(&mut self, task: &str) -> Option<Vec<String>> {
+        self.learning = None;
+        self.from_habit = None;
+        self.habit_failed = false;
+        self.stepped_in = false;
+        let store = self.inner.habits.lock().clone()?;
+        let key = habit::request_key(task)?;
+        let picture = self.needs_eyes();
+        let screen = if picture {
+            0
+        } else {
+            habit::screen_print(&self.snap)
+        };
+        if let Some(h) = store.find(&key) {
+            let lines = h.lines_for(screen).to_vec();
+            if !lines.is_empty() {
+                self.from_habit = Some(h);
+                return Some(lines);
+            }
+        }
+        self.learning = Some(Learning {
+            key,
+            screen,
+            picture,
+            snap: self.snap.clone(),
+            lines: Vec::new(),
+            steps: Vec::new(),
+            open: true,
+        });
+        None
+    }
+
+    /// Run lines from memory as if they were the model's reply.
+    async fn replay(&mut self, lines: &[String], cfg: &EngineConfig) -> TurnState {
+        let mut st = TurnState {
+            consumed: String::new(),
+            results: Vec::new(),
+            actions: 0,
+            end: End::Continue,
+            first_text_us: Some(0),
+            first_action_us: None,
+            exec_ms: 0,
+        };
+        self.emit(EngineEvent::Note(format!(
+            "done before: starting from memory ({} step{})",
+            lines.len(),
+            if lines.len() == 1 { "" } else { "s" }
+        )));
+        let t_req = now_us();
+        let mut text = lines.join("\n");
+        text.push('\n');
+        let parsed = ActionParser::new().push(&text);
+        self.run_lines(parsed, &mut st, t_req, cfg).await;
+        if st.results.iter().any(|r| r.starts_with("fail ")) {
+            self.habit_failed = true;
+        }
+        st
     }
 
     /// Keep this request and its result for the next one to refer to.
@@ -1079,7 +1218,14 @@ impl Session {
                 self.before_lines(),
                 prompt::task_message(&task, &text)
             );
-            let mut next_user = self.user_message(first).await;
+            // Done before? Then its first steps run now, and the model is asked (with a
+            // picture, if one is due) only once they have.
+            let mut recalled = self.recall(&task);
+            let mut next_user = if recalled.is_some() {
+                Message::user(first)
+            } else {
+                self.user_message(first).await
+            };
             let mut obs_kind = kind;
             let mut obs_chars = text.len() as u32;
             let mut obs_encode_ms = encode_ms;
@@ -1110,7 +1256,20 @@ impl Session {
 
                 let t_turn = now_us();
                 let snapshot_ms = self.last_snapshot_ms;
-                let (st, stats) = self.turn(&system, &messages, &cfg).await;
+                let from_memory = recalled.take();
+                let (st, stats) = match &from_memory {
+                    Some(lines) => (self.replay(lines, &cfg).await, ModelStats::default()),
+                    None => self.turn(&system, &messages, &cfg).await,
+                };
+                // Only the first reply is learned from: later ones were written for screens
+                // this request made.
+                if let Some(l) = self.learning.as_mut() {
+                    l.open = false;
+                }
+                if from_memory.is_some() {
+                    // The model was not asked.
+                    turns -= 1;
+                }
                 if matches!(st.end, End::Retask) {
                     continue 'tasks;
                 }
@@ -1124,7 +1283,7 @@ impl Session {
                     }
                 }
                 let mut timing = TurnTiming {
-                    turn: turns,
+                    turn: if from_memory.is_some() { 0 } else { turns },
                     snapshot_ms,
                     encode_ms: obs_encode_ms,
                     observation: match obs_kind {
@@ -1507,8 +1666,12 @@ impl Session {
                     text: t.clone(),
                 });
                 self.pending_user.push(t);
+                self.stepped_in = true;
             }
-            Ctl::Pause => self.paused = true,
+            Ctl::Pause => {
+                self.paused = true;
+                self.stepped_in = true;
+            }
             Ctl::Resume => self.paused = false,
             Ctl::Review(_) => {}
         }
@@ -1534,6 +1697,9 @@ impl Session {
                     st.consumed.push_str(&text);
                     st.consumed.push('\n');
                     st.results.push(format!("fail {text}: {reason}"));
+                    if let Some(l) = self.learning.as_mut() {
+                        l.open = false;
+                    }
                     return true;
                 }
                 Line::Action { text, action } => {
@@ -1554,8 +1720,22 @@ impl Session {
                     st.consumed.push_str(&text);
                     st.consumed.push('\n');
                     st.actions += 1;
+                    // Written down for another day while the screen it names is still here.
+                    let kept = match &self.learning {
+                        Some(l) if l.open => habit::portable(&text, &action, &self.snap),
+                        _ => None,
+                    };
                     let t = now_ms();
                     let r = self.exec(&action).await;
+                    if let Some(l) = self.learning.as_mut().filter(|l| l.open) {
+                        match kept {
+                            Some(line) if r.ok => {
+                                l.lines.push(line);
+                                l.steps.push(action.clone());
+                            }
+                            _ => l.open = false,
+                        }
+                    }
                     let ms = now_ms().saturating_sub(t);
                     st.exec_ms += ms;
                     if action.has_effect() && r.ok {
@@ -1795,6 +1975,7 @@ impl Session {
         let last = self.user.last_ms.load(Ordering::Relaxed);
         if last != 0 && now_ms().saturating_sub(last) < 250 {
             self.phase(Phase::Paused);
+            self.stepped_in = true;
             self.system("You took control. I will continue when you stop.");
             let idle = self.inner.cfg.user_idle_resume_ms as u64;
             loop {

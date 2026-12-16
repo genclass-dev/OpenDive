@@ -3,8 +3,9 @@
 
 use std::sync::Arc;
 
-use opendive_bench::{bench_config, run_floor, run_observed, scenarios, Report};
+use opendive_bench::{bench_config, run_floor, run_observed, run_remembering, scenarios, Report};
 use opendive_core::engine::{EngineConfig, Status, Vision};
+use opendive_core::habit::{HabitStore, MemoryHabits};
 use opendive_core::model::ModelProvider;
 use opendive_model::ProviderConfig;
 use opendive_runtime::{build_model, Config};
@@ -247,7 +248,7 @@ fn why_not(status: Status, why: &str, provider: &ProviderConfig) -> String {
 }
 
 /// One scenario on the fake desktop with the configured model, printed live.
-pub async fn demo(cfg: Config, scenario: Option<String>, ui: Ui) -> i32 {
+pub async fn demo(cfg: Config, scenario: Option<String>, again: bool, ui: Ui) -> i32 {
     let all = scenarios();
     let name = scenario.unwrap_or_else(|| "note".into());
     let Some(s) = all.iter().find(|s| s.name == name) else {
@@ -275,10 +276,61 @@ pub async fn demo(cfg: Config, scenario: Option<String>, ui: Ui) -> i32 {
     }
     model.warm().await;
     let mut reviewing = false;
-    let r = run_observed(s, model, engine_cfg(&cfg), |ev| {
+    // With --again, what the first run teaches is kept for the second, and nowhere else.
+    let habits: Option<Arc<dyn HabitStore>> =
+        again.then(|| Arc::new(MemoryHabits::new()) as Arc<dyn HabitStore>);
+    let r = run_remembering(s, model.clone(), engine_cfg(&cfg), habits.clone(), |ev| {
         reviewing = ui.event(ev, reviewing)
     })
     .await;
+    if again && r.passed {
+        if !ui.json {
+            println!(
+                "{} The task was done correctly in {} · {} turn{} · {} actions · first action after {}",
+                ui.ok(),
+                ms(r.total_ms as f32),
+                r.turns,
+                if r.turns == 1 { "" } else { "s" },
+                r.actions,
+                ms(r.first_action_ms)
+            );
+            println!(
+                "{} {} {}",
+                ui.accent("›"),
+                s.task,
+                ui.dim("(again, on a fresh practice desktop)")
+            );
+        }
+        let mut reviewing = false;
+        let second = run_remembering(s, model, engine_cfg(&cfg), habits, |ev| {
+            reviewing = ui.event(ev, reviewing)
+        })
+        .await;
+        if ui.json {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({ "first": r, "again": second }))
+                    .unwrap_or_default()
+            );
+        } else if second.passed {
+            println!(
+                "{} Done correctly again in {} · {} model turn{} · {} actions · first action after {}",
+                ui.ok(),
+                ms(second.total_ms as f32),
+                second.turns,
+                if second.turns == 1 { "" } else { "s" },
+                second.actions,
+                ms(second.first_action_ms)
+            );
+        } else {
+            println!(
+                "{} {}",
+                ui.bad(),
+                why_not(second.status, &second.why, &cfg.provider)
+            );
+        }
+        return if second.passed { 0 } else { 1 };
+    }
     if ui.json {
         println!("{}", serde_json::to_string_pretty(&r).unwrap_or_default());
     } else if r.passed {

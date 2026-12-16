@@ -104,6 +104,11 @@ reply held no action at all, the result says so in one line in brackets.
 | `@image unavailable (…)` | a screenshot was wanted but could not be attached, with the reason |
 | `@earlier …` | a summary that replaces old turns when the conversation is compacted |
 
+A request that was carried out before may begin with lines run from memory instead of a reply
+(see `crates/core/src/habit.rs`). The model then finds those lines in the conversation as if it
+had written them, followed by their `@result` and the screen they led to, and carries on from
+there.
+
 ## What the model sends
 
 One action per line. A line runs the moment it is complete, while the rest of the reply is still

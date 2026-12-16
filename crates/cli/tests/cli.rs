@@ -538,6 +538,46 @@ fn a_key_pasted_twice_is_refused_and_nothing_is_saved() {
     );
 }
 
+// ---- What it remembers ----
+
+#[test]
+fn forget_clears_what_was_remembered_and_says_how_much() {
+    let home = Home::new();
+    let ran = home.run(&["forget"]);
+    assert_eq!(ran.code, Some(0), "{ran:?}");
+    assert!(ran.out.contains("Nothing was remembered."), "{ran:?}");
+
+    let file = home.0.join("habits.json");
+    std::fs::write(
+        &file,
+        r#"[{"key":"open safari","lines":["open \"Safari\""],"launch":1,"screen":7,"uses":2},
+            {"key":"open mail","lines":["open \"Mail\""],"launch":1,"screen":9}]"#,
+    )
+    .unwrap();
+    let ran = home.run(&["forget"]);
+    assert_eq!(ran.code, Some(0), "{ran:?}");
+    assert!(
+        ran.out.contains("forgot how 2 requests were carried out"),
+        "{ran:?}"
+    );
+    assert!(!file.exists());
+    let ran = home.run(&["--json", "forget"]);
+    assert!(ran.out.contains("\"forgotten\":0"), "{ran:?}");
+}
+
+#[test]
+fn remembering_is_a_setting_that_is_on_unless_turned_off() {
+    let home = Home::new();
+    let ran = home.run(&["config"]);
+    assert!(ran.out.contains("remember = true"), "{ran:?}");
+    home.write_settings("remember = false\n");
+    let ran = home.run(&["config"]);
+    assert_eq!(ran.code, Some(0), "{ran:?}");
+    assert!(ran.out.contains("remember = false"), "{ran:?}");
+    let ran = home.run(&["--no-remember", "config"]);
+    assert_eq!(ran.code, Some(0), "{ran:?}");
+}
+
 // ---- Speaking a task ----
 
 #[test]

@@ -11,6 +11,7 @@ pub mod encode;
 pub mod engine;
 pub mod error;
 pub mod fake;
+pub mod habit;
 pub mod model;
 pub mod overlay;
 pub mod parse;
