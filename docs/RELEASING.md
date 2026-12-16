@@ -24,7 +24,7 @@ agreeing on a file name, a platform or an address.
 | `tools` | `ubuntu-26.04` | `node --test` on the watcher, the parity tools and the release tools |
 | `windows-check` | `ubuntu-26.04` | `cargo check --workspace --all-targets --locked` for `x86_64-pc-windows-msvc` and for `aarch64-pc-windows-msvc` |
 | `native` | `macos-26`, `macos-15`, `windows-2025`, `windows-11-arm` | `cargo build`, `cargo clippy -D warnings` and `cargo test` for the whole workspace, on the real system; a type-check for `x86_64-apple-darwin` on `macos-26`; then the smoke test of the built program (`tools/ci/smoke.sh --doctor` on macOS, `tools/ci/smoke.ps1` on Windows) |
-| `live-windows` | `windows-2025`, `windows-11-arm` | `tools/ci/live-windows.ps1`: the built program reads a real window, types into it and presses its buttons with a scripted model; its readings and timings are kept as the artifact `live-desktop-<runner>` |
+| `live-windows` | `windows-2025` | `tools/ci/live-windows.ps1`: the built program reads a real window, types into it and presses its buttons with a scripted model (not on `windows-11-arm`, whose hosted image keeps a sign-in window in front); its readings and timings are kept as the artifact `live-desktop-<runner>` |
 | `gate` | `ubuntu-26.04` | fails unless `lint`, `test`, `tools`, `windows-check` and `native` all succeeded; it does not wait for `live-windows` |
 
 `gate` is the one check to require in branch protection. Rust is pinned to 1.100.1 in one place,

@@ -93,7 +93,7 @@ jobs:
           cache-shared-key: linux-test
           save-cache: ${{ env.SAVE_CACHE }}
       - name: Tests
-        run: cargo test --workspace --exclude opendive-app --locked
+        run: cargo test --workspace --exclude opendive-app --locked --no-fail-fast
 
   tools:
     name: tools (Node)
@@ -190,7 +190,7 @@ jobs:
       - name: Clippy, warnings are errors
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --locked --no-fail-fast
       - name: Type-check for one more target
         if: matrix.check-target != ''
         env:
@@ -213,10 +213,14 @@ jobs:
   # own, so its answer has its own line on a pull request, a failure turns the run red, and it
   # can neither hide nor cancel a build-and-test result.
   #
-  # `gate` does not wait for it. This job has not passed on a hosted runner yet, and until it
-  # has, a red result may be the runner's desktop and not the product; a required check has to
-  # be one that fails only for the product. tools/parity/test/workflows.test.mjs also pins the
-  # list `gate` waits for. Once this job is reliably green, add it to that list and to the test.
+  # It runs on windows-2025 only. On the hosted windows-11-arm image a "Microsoft account"
+  # window sits in front of everything, so no test window can be in front there; the arm64
+  # build and its tests still run in the `native` job.
+  #
+  # `gate` does not wait for it: a red result may be the runner's desktop and not the product,
+  # and a required check has to be one that fails only for the product.
+  # tools/parity/test/workflows.test.mjs also pins the list `gate` waits for. Once this job has
+  # been green for a while, add it to that list and to the test.
   # A parity run still stops on a failure here, because the calling workflow waits for every
   # job in this file: an unattended change is not merged while this is red.
   live-windows:
@@ -226,7 +230,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, windows-11-arm]
+        os: [windows-2025]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

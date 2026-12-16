@@ -1,11 +1,13 @@
 // End-to-end tests of the session loop on the fake desktop with a scripted model.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
 use opendive_core::engine::{Engine, EngineConfig, EngineEvent, SettleConfig, Status, Vision};
 use opendive_core::fake::{FakePlatform, Scene, ScriptModel};
 use opendive_core::overlay::NullOverlay;
+use opendive_core::platform::Platform;
 use opendive_core::types::{Flags, Input, Key, Role, UserEventKind};
 
 fn cfg() -> EngineConfig {
@@ -414,6 +416,25 @@ async fn asked(model: &ScriptModel, n: usize) {
     panic!("the model was never asked");
 }
 
+/// Change the scene and wait until the screen watch has reported it. The report comes from
+/// another thread a moment later, and how much later depends on the machine, so a fixed wait
+/// is not enough. This watch is registered after the engine's own, so it is told after it.
+async fn edit_and_be_told(platform: &FakePlatform, change: impl FnOnce(&mut Scene)) {
+    let told = Arc::new(AtomicBool::new(false));
+    let flag = told.clone();
+    let _watch = platform
+        .watch_screen(Arc::new(move |_| flag.store(true, Ordering::SeqCst)))
+        .unwrap();
+    platform.edit(change);
+    for _ in 0..1000 {
+        if told.load(Ordering::SeqCst) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    panic!("the screen change was never reported");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_held_session_asks_the_model_at_once_but_acts_only_when_released() {
     let mut scene = Scene::new("Notes", "All Notes");
@@ -657,10 +678,10 @@ async fn new_words_after_the_screen_changed_get_a_new_reading() {
     let (handle, hold) = eng.start_held("open the saved list");
     asked(&model, 1).await;
     tokio::time::sleep(Duration::from_millis(20)).await;
-    platform.edit(|scene| {
+    edit_and_be_told(&platform, |scene| {
         scene.add(Role::Button, "Saved");
-    });
-    tokio::time::sleep(Duration::from_millis(20)).await;
+    })
+    .await;
     hold.task("open the saved list now");
     asked(&model, 2).await;
     let seen = last_user_text(&model, 1);
