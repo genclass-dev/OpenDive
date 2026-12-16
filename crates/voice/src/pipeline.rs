@@ -4,14 +4,19 @@
 // the request drive `spec::Speculator`, which starts the engine early in a held session and
 // releases it when the final text confirms the words (see lib.rs).
 //
+// A turn that begins while a session is already running is an interruption: the session is
+// paused the moment the speaker is heard (or the talk key goes down), and the final words go
+// to `Engine::heard`, which stops it, answers its question or changes its direction.
+//
 // Invariants: the engine acts only on the recogniser's final text; a turn that is cancelled,
-// fails or hears nothing leaves no session running that it started.
+// fails or hears nothing leaves no session running that it started, and never leaves a
+// session paused that it paused.
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use opendive_core::clock::now_ms;
-use opendive_core::engine::{Engine, Hold, Outcome};
+use opendive_core::engine::{Engine, Heard, Hold, Outcome};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
@@ -115,6 +120,8 @@ pub struct TurnResult {
     pub session: Option<JoinHandle<Outcome>>,
     /// The words were handed to a session that was already running.
     pub said: bool,
+    /// What the session that was already running made of them.
+    pub heard: Option<Heard>,
     pub timing: TurnTiming,
 }
 
@@ -172,12 +179,20 @@ impl Turn {
         let utt = stt.begin(stt_tx);
         let (tx, rx) = mpsc::unbounded_channel();
         let follow_up = engine.is_running();
+        // A talk key that goes down while it works means "listen to me": it stops acting now.
+        // Without a key there is nothing to go by until a voice is heard.
+        let pause_now = follow_up && opts.end_silence_ms.is_none();
+        if pause_now {
+            engine.pause();
+        }
         let launcher = EngineLauncher {
             follow_up,
             engine: engine.clone(),
             held: (opts.prepare && !follow_up).then(|| engine.prepare()),
             session: None,
             said: false,
+            heard: None,
+            paused: pause_now,
             events: events.clone(),
             timing: TurnTiming {
                 began_ms: stamp(),
@@ -220,6 +235,7 @@ impl Turn {
             cancelled: false,
             session: None,
             said: false,
+            heard: None,
             timing: TurnTiming::default(),
         })
     }
@@ -232,8 +248,28 @@ struct EngineLauncher {
     held: Option<(JoinHandle<Outcome>, Hold)>,
     session: Option<JoinHandle<Outcome>>,
     said: bool,
+    heard: Option<Heard>,
+    /// This turn paused the session that was running, and has not let it go on yet.
+    paused: bool,
     events: Option<mpsc::UnboundedSender<VoiceEvent>>,
     timing: TurnTiming,
+}
+
+impl EngineLauncher {
+    /// The speaker was heard while a session works: it stops acting until the words are known.
+    fn interrupt(&mut self) {
+        if self.follow_up && !self.paused {
+            self.engine.pause();
+            self.paused = true;
+        }
+    }
+
+    /// Let a session this turn paused carry on.
+    fn let_go(&mut self) {
+        if std::mem::take(&mut self.paused) {
+            self.engine.resume();
+        }
+    }
 }
 
 impl Launcher for EngineLauncher {
@@ -275,7 +311,9 @@ impl Launcher for EngineLauncher {
 
     fn start(&mut self, text: &str) {
         if self.follow_up && self.engine.is_running() {
-            self.engine.say(text);
+            // Stops it, answers its question or changes its direction, and lifts the pause.
+            self.heard = Some(self.engine.heard(text));
+            self.paused = false;
             self.said = true;
         } else if let Some((handle, hold)) = self.held.take() {
             // The prepared session has the screen already: give it the words and let it go.
@@ -333,6 +371,7 @@ async fn run(
                     if voiced {
                         if !heard {
                             heard = true;
+                            l.interrupt();
                             say(VoiceEvent::Speech);
                         }
                         if paused {
@@ -409,6 +448,8 @@ async fn run(
     if let Some((_, hold)) = l.held.take() {
         hold.cancel();
     }
+    // Nothing came of it (a cough, a cancelled key press, an error): the session carries on.
+    l.let_go();
     TurnResult {
         text,
         ending,
@@ -416,6 +457,7 @@ async fn run(
         cancelled,
         session: l.session.take(),
         said: l.said,
+        heard: l.heard,
         timing: l.timing,
     }
 }

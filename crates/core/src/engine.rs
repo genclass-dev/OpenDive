@@ -4,6 +4,7 @@
 // (the agent pauses and re-plans); two presses of Escape, `stop()`, or the overlay's stop button
 // end the session at once; the model never sees anything but text and optional screenshots.
 
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -25,6 +26,7 @@ use crate::platform::{ElementAction, Guard, Platform};
 use crate::prompt;
 use crate::resolve::{self, Resolved};
 use crate::safety::{self, GateConfig, Verdict};
+use crate::sight;
 use crate::types::{
     Element, Flags, Input, Key, Mods, MouseButton, Point, Rect, Role, ScreenChange, ShotOpts,
     Snapshot, SnapshotOpts, UserEvent, UserEventKind,
@@ -343,7 +345,114 @@ struct Inner {
     cfg: EngineConfig,
     events: broadcast::Sender<EngineEvent>,
     control: Mutex<Option<Control>>,
+    /// The last few requests and how they ended, so the next one can refer to them.
+    recent: Mutex<VecDeque<Past>>,
+    /// True while a session waits for a yes or no.
+    reviewing: AtomicBool,
 }
+
+/// What became of words spoken while a session was running.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Heard {
+    /// Nothing was said, or no session was running: it carries on.
+    Nothing,
+    /// "stop": the session was ended.
+    Stopped,
+    /// A yes to the question it was waiting on.
+    Approved,
+    /// A no to the question it was waiting on.
+    Declined,
+    /// A change of direction, or the answer to something it asked.
+    Told,
+}
+
+/// Lower case, letters and digits only, single spaces.
+fn plain_words(text: &str) -> String {
+    let mut out = String::new();
+    for word in text
+        .split(|c: char| !(c.is_alphanumeric() || c == '\''))
+        .filter(|w| !w.is_empty())
+    {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(&word.to_lowercase().replace('\'', ""));
+    }
+    out
+}
+
+/// Short things people say to make it stop. Longer sentences that merely contain "stop" are
+/// directions for the model ("stop the timer").
+const STOP_WORDS: &[&str] = &[
+    "stop",
+    "stop it",
+    "stop that",
+    "stop now",
+    "stop stop",
+    "please stop",
+    "ok stop",
+    "okay stop",
+    "wait stop",
+    "no stop",
+    "stop please",
+    "cancel",
+    "cancel that",
+    "cancel it",
+    "never mind",
+    "nevermind",
+    "abort",
+    "thats enough",
+    "enough",
+    "quit",
+];
+const YES_WORDS: &[&str] = &[
+    "yes",
+    "yeah",
+    "yep",
+    "yup",
+    "ok",
+    "okay",
+    "sure",
+    "go",
+    "go ahead",
+    "do it",
+    "yes please",
+    "yes do it",
+    "yes go ahead",
+    "confirm",
+    "approve",
+    "continue",
+    "thats fine",
+    "sounds good",
+];
+const NO_WORDS: &[&str] = &[
+    "no",
+    "nope",
+    "nah",
+    "dont",
+    "do not",
+    "no thanks",
+    "no dont",
+    "wait",
+    "hold on",
+];
+
+/// A request that was carried out a moment ago.
+struct Past {
+    task: String,
+    result: String,
+    at_ms: u64,
+}
+
+/// How many earlier requests the model is told about, and for how long.
+const RECENT_KEPT: usize = 3;
+const RECENT_FOR_MS: u64 = 15 * 60 * 1000;
+
+/// The longer side, in pixels, of the small picture sent with a task's first observation.
+/// Measured with gpt-6.1-terra: a picture of this size adds almost nothing to the time to the
+/// first text, a full-size one adds about a third of a second.
+const GLANCE_SIDE: u32 = 768;
+const GLANCE_QUALITY: u8 = 60;
 
 /// Runs sessions. Cheap to clone; all clones drive the same session.
 #[derive(Clone)]
@@ -367,6 +476,8 @@ impl Engine {
                 cfg,
                 events,
                 control: Mutex::new(None),
+                recent: Mutex::new(VecDeque::new()),
+                reviewing: AtomicBool::new(false),
             }),
         }
     }
@@ -428,6 +539,40 @@ impl Engine {
     /// Tell the running session something: a change of direction, or the answer to its question.
     pub fn say(&self, text: impl Into<String>) {
         self.send(Ctl::Text(text.into()));
+    }
+
+    /// Words the user spoke while a session is running. A short "stop" ends it; a yes or a no
+    /// answers the question it is waiting on; anything else is a change of direction (and
+    /// declines an open question). A pause is lifted either way, so `pause()` when the user
+    /// starts speaking and this when the words are known is all a microphone has to do.
+    pub fn heard(&self, text: &str) -> Heard {
+        let words = plain_words(text);
+        if words.is_empty() || !self.is_running() {
+            self.resume();
+            return Heard::Nothing;
+        }
+        if STOP_WORDS.contains(&words.as_str()) {
+            self.stop();
+            return Heard::Stopped;
+        }
+        if self.inner.reviewing.load(Ordering::SeqCst) {
+            if YES_WORDS.contains(&words.as_str()) {
+                // Resume before the yes: an approved action that finds the session paused
+                // is dropped.
+                self.resume();
+                self.review(true);
+                return Heard::Approved;
+            }
+            self.review(false);
+            if NO_WORDS.contains(&words.as_str()) {
+                self.resume();
+                return Heard::Declined;
+            }
+        }
+        // The words before the resume, so the session wakes up already knowing them.
+        self.say(text.trim());
+        self.resume();
+        Heard::Told
     }
 
     /// Answer a review prompt.
@@ -505,6 +650,8 @@ enum Stop {
     No,
     /// Stop this reply and show the model the new state.
     Cut,
+    /// As `Cut`, and this step was never run: the user spoke or took control first.
+    Yielded,
     Done(String),
     Stopped,
 }
@@ -572,6 +719,12 @@ struct Session {
     guards: Vec<Guard>,
     shot: Option<ShotMap>,
     want_image: bool,
+    /// The next observation is the first of a request: it gets a glance at the screen.
+    first_look: bool,
+    /// The app and window that the last picture showed.
+    pictured: Option<(String, String)>,
+    /// The request being carried out, for the record of recent requests.
+    task_text: String,
     pending_user: Vec<String>,
     paused: bool,
     actions_total: u32,
@@ -616,6 +769,9 @@ impl Session {
             guards: Vec::new(),
             shot: None,
             want_image: false,
+            first_look: false,
+            pictured: None,
+            task_text: String::new(),
             pending_user: Vec::new(),
             paused: false,
             actions_total: 0,
@@ -794,6 +950,7 @@ impl Session {
         if self.hold.take().is_some() {
             self.flush_deferred();
         }
+        self.remember(&outcome);
         self.inner.overlay.send(OverlayCmd::ReviewClosed);
         self.inner.overlay.send(OverlayCmd::ClearMarks);
         self.phase(match outcome.status {
@@ -803,6 +960,42 @@ impl Session {
         });
         self.emit(EngineEvent::Finished(outcome.clone()));
         outcome
+    }
+
+    /// Keep this request and its result for the next one to refer to.
+    fn remember(&self, outcome: &Outcome) {
+        let task = self.task_text.trim();
+        if task.is_empty() {
+            return;
+        }
+        let how = match outcome.status {
+            Status::Done => "done",
+            Status::Stopped => "stopped by the user",
+            _ => "failed",
+        };
+        let mut recent = self.inner.recent.lock();
+        recent.push_back(Past {
+            task: task.to_string(),
+            result: format!("{how}: {}", outcome.summary),
+            at_ms: now_ms(),
+        });
+        while recent.len() > RECENT_KEPT {
+            recent.pop_front();
+        }
+    }
+
+    /// The `@before` lines for a new request.
+    fn before_lines(&self) -> String {
+        let now = now_ms();
+        let recent = self.inner.recent.lock();
+        let mut out = String::new();
+        for p in recent
+            .iter()
+            .filter(|p| now.saturating_sub(p.at_ms) <= RECENT_FOR_MS)
+        {
+            out.push_str(&prompt::before_line(&p.task, &p.result));
+        }
+        out
     }
 
     async fn run_inner(&mut self, task: Option<String>, t0: u64) -> Outcome {
@@ -879,7 +1072,14 @@ impl Session {
             fresh = false;
 
             let (text, kind, encode_ms) = self.observe();
-            let mut next_user = self.user_message(prompt::task_message(&task, &text)).await;
+            self.task_text = task.clone();
+            self.first_look = true;
+            let first = format!(
+                "{}{}",
+                self.before_lines(),
+                prompt::task_message(&task, &text)
+            );
+            let mut next_user = self.user_message(first).await;
             let mut obs_kind = kind;
             let mut obs_chars = text.len() as u32;
             let mut obs_encode_ms = encode_ms;
@@ -887,6 +1087,9 @@ impl Session {
             let mut messages: Vec<Message> = Vec::new();
             let mut turns = 0u32;
             let mut idle_replies = 0u32;
+            // The last reply's lines, and how often they came again with nothing changing.
+            let mut last_reply = String::new();
+            let mut repeats = 0u32;
             loop {
                 if self.cancel.is_cancelled() {
                     return self.outcome(Status::Stopped, "stopped".into(), turns, t0);
@@ -895,9 +1098,13 @@ impl Session {
                     return self.outcome(Status::OutOfTurns, "ran out of turns".into(), turns, t0);
                 }
                 turns += 1;
-                // Older screenshots are dropped: only the newest one is worth its size.
-                for m in messages.iter_mut() {
-                    m.parts.retain(|p| matches!(p, Part::Text(_)));
+                // Only the newest picture is worth its size: when a new one comes, the older
+                // ones go. Until then the last one stays, so what was seen is not forgotten
+                // on the next turn.
+                if next_user.parts.iter().any(|p| !matches!(p, Part::Text(_))) {
+                    for m in messages.iter_mut() {
+                        m.parts.retain(|p| matches!(p, Part::Text(_)));
+                    }
                 }
                 messages.push(next_user);
 
@@ -979,6 +1186,11 @@ impl Session {
                     body.push_str(r);
                     body.push('\n');
                 }
+                // Anything the user said in the meantime goes into this message, not the next.
+                while let Ok(c) = self.inbox.try_recv() {
+                    self.on_ctl(c);
+                }
+                let spoke = !self.pending_user.is_empty();
                 for u in self.pending_user.drain(..) {
                     body.push_str(&prompt::user_line(&u));
                 }
@@ -986,6 +1198,9 @@ impl Session {
                 if messages.len() >= cfg.history_turns * 2 {
                     // Compact: one fresh message with the task, what was done, and the full screen.
                     self.enc.reset();
+                    self.first_look = true;
+                    last_reply.clear();
+                    repeats = 0;
                     let (text, kind, encode_ms) = self.observe();
                     let recent: Vec<&str> = self
                         .log
@@ -1010,6 +1225,27 @@ impl Session {
                     next_user = self.user_message(compact).await;
                 } else {
                     let (text, kind, encode_ms) = self.observe();
+                    // The same lines again, and the screen is as it was: it is going in circles.
+                    let again = !spoke
+                        && st.actions > 0
+                        && st.consumed == last_reply
+                        && matches!(kind, ObsKind::Same);
+                    repeats = if again { repeats + 1 } else { 0 };
+                    last_reply.clone_from(&st.consumed);
+                    if repeats >= 3 {
+                        return self.outcome(
+                            Status::Failed,
+                            "stuck: the same steps ran four times and nothing on the screen changed"
+                                .into(),
+                            turns,
+                            t0,
+                        );
+                    }
+                    if repeats >= 1 {
+                        body.push_str(prompt::STUCK_LINE);
+                        // A look at the real screen often shows why nothing happened.
+                        self.want_image = true;
+                    }
                     obs_kind = kind;
                     obs_chars = text.len() as u32;
                     obs_encode_ms = encode_ms;
@@ -1037,7 +1273,13 @@ impl Session {
         (obs.text, obs.kind, us_to_ms(now_us() - t))
     }
 
-    /// Wrap observation text in a user message, attaching a screenshot when vision calls for it.
+    /// Wrap observation text in a user message, attaching a picture when vision calls for it.
+    ///
+    /// Two kinds of picture. A detailed one of the whole display, when the model asked to look
+    /// or the listing is too thin to work from. And a glance: a small picture with a request's
+    /// first observation and whenever another window has come to the front, showing the part
+    /// of the window the listing cannot describe (a photo, a video, a camera view), or the
+    /// whole window when the listing covers it.
     async fn user_message(&mut self, mut text: String) -> Message {
         let cfg = &self.inner.cfg;
         let thin = self
@@ -1048,12 +1290,16 @@ impl Session {
             .count()
             < 4;
         let wanted = std::mem::take(&mut self.want_image);
-        let attach = self.inner.model.supports_vision()
-            && match cfg.vision {
-                Vision::Off => false,
-                Vision::Auto => wanted || thin,
-                Vision::Always => true,
-            };
+        let first = std::mem::take(&mut self.first_look);
+        let here = (self.snap.app.clone(), self.snap.window.clone());
+        let moved = self.pictured.as_ref() != Some(&here);
+        let glance = (first || moved) && self.inner.platform.has_pixels();
+        let (attach, detailed) = match cfg.vision {
+            Vision::Off => (false, false),
+            Vision::Auto => (wanted || thin || glance, wanted || thin),
+            Vision::Always => (true, true),
+        };
+        let attach = attach && self.inner.model.supports_vision();
         if wanted && !attach {
             text.push_str(
                 "@image unavailable (this model or setting is text-only); work from the listing\n",
@@ -1062,24 +1308,62 @@ impl Session {
         if !attach {
             return Message::user(text);
         }
-        let platform = self.inner.platform.clone();
-        let region = self.snap.screen;
-        let opts = ShotOpts {
-            region: if region.is_empty() {
+        let screen = self.snap.screen;
+        let whole = ShotOpts {
+            region: if screen.is_empty() {
                 None
             } else {
-                Some(region)
+                Some(screen)
             },
             ..ShotOpts::default()
         };
-        match tokio::task::spawn_blocking(move || platform.screenshot(&opts)).await {
-            Ok(Ok(shot)) => {
-                text.push_str(&format!("@image {}x{}\n", shot.width, shot.height));
+        let small = |region: Rect| ShotOpts {
+            region: Some(region),
+            max_side: GLANCE_SIDE,
+            quality: GLANCE_QUALITY,
+        };
+        let frame = sight::frame(&self.snap);
+        let blind = if detailed {
+            None
+        } else {
+            sight::blind_region(&self.snap)
+        };
+        let opts = match (detailed, blind) {
+            (true, _) => whole,
+            (false, Some(part)) => small(part),
+            (false, None) if frame.is_empty() => whole,
+            (false, None) => small(frame),
+        };
+        let mut shot = self.capture(opts).await;
+        if let (Some(Ok(s)), Some(_)) = (&shot, blind) {
+            // An empty page is not worth a picture of its own: show the window instead.
+            if sight::looks_blank(s.jpeg.len(), s.width, s.height) && !frame.is_empty() {
+                shot = self.capture(small(frame)).await;
+            }
+        }
+        match shot {
+            Some(Ok(shot)) => {
+                // Say which part of the view the picture shows, unless it is all of it.
+                let r = shot.region;
+                if r.is_empty() || r == screen {
+                    text.push_str(&format!("@image {}x{}\n", shot.width, shot.height));
+                } else {
+                    text.push_str(&format!(
+                        "@image {}x{} part={},{},{},{}\n",
+                        shot.width,
+                        shot.height,
+                        r.x - screen.x,
+                        r.y - screen.y,
+                        r.w,
+                        r.h
+                    ));
+                }
                 self.shot = Some(ShotMap {
                     region: shot.region,
                     width: shot.width,
                     height: shot.height,
                 });
+                self.pictured = Some(here);
                 Message {
                     role: crate::model::ChatRole::User,
                     parts: vec![
@@ -1091,12 +1375,20 @@ impl Session {
                     ],
                 }
             }
-            Ok(Err(e)) => {
+            Some(Err(e)) => {
                 text.push_str(&format!("@image unavailable ({e})\n"));
                 Message::user(text)
             }
-            Err(_) => Message::user(text),
+            None => Message::user(text),
         }
+    }
+
+    /// Take one screenshot off the async threads. `None` when the capture task itself died.
+    async fn capture(&self, opts: ShotOpts) -> Option<Result<crate::types::Shot>> {
+        let platform = self.inner.platform.clone();
+        tokio::task::spawn_blocking(move || platform.screenshot(&opts))
+            .await
+            .ok()
     }
 
     /// One model reply: stream it, run its actions as they arrive.
@@ -1278,12 +1570,19 @@ impl Session {
                     } else {
                         format!("fail {text}: {}", r.detail)
                     };
-                    self.emit(EngineEvent::Action {
-                        line: text,
-                        ok: r.ok,
-                        detail: r.detail,
-                        ms: ms as u32,
-                    });
+                    // A step that made way for the user, or was never run because the session
+                    // was stopped, did not fail: the model is told, the user is not shown an
+                    // error.
+                    let made_way = matches!(r.stop, Stop::Yielded)
+                        || (!r.ok && matches!(r.stop, Stop::Stopped));
+                    if !made_way {
+                        self.emit(EngineEvent::Action {
+                            line: text,
+                            ok: r.ok,
+                            detail: r.detail,
+                            ms: ms as u32,
+                        });
+                    }
                     self.log.push(result.clone());
                     st.results.push(result);
                     match r.stop {
@@ -1295,7 +1594,7 @@ impl Session {
                             st.end = End::Stopped;
                             return true;
                         }
-                        Stop::Cut => return true,
+                        Stop::Cut | Stop::Yielded => return true,
                         Stop::No => {}
                     }
                     if self.cancel.is_cancelled() {
@@ -1482,7 +1781,15 @@ impl Session {
             return Some(Exec {
                 ok: false,
                 detail: "paused by the user; the screen may have changed".into(),
-                stop: Stop::Cut,
+                stop: Stop::Yielded,
+            });
+        }
+        if !self.pending_user.is_empty() {
+            // The user said something: what was planned before they spoke does not run.
+            return Some(Exec {
+                ok: false,
+                detail: "not run: the user said something new".into(),
+                stop: Stop::Yielded,
             });
         }
         let last = self.user.last_ms.load(Ordering::Relaxed);
@@ -1508,7 +1815,7 @@ impl Session {
             return Some(Exec {
                 ok: false,
                 detail: "the user took control for a moment; the screen may have changed".into(),
-                stop: Stop::Cut,
+                stop: Stop::Yielded,
             });
         }
         None
@@ -1604,6 +1911,7 @@ impl Session {
             self.on_ctl(c);
         }
         let opened = now_ms();
+        self.inner.reviewing.store(true, Ordering::SeqCst);
         let deadline = tokio::time::sleep(Duration::from_secs(if seconds == 0 {
             86_400
         } else {
@@ -1622,6 +1930,7 @@ impl Session {
                 }
             }
         };
+        self.inner.reviewing.store(false, Ordering::SeqCst);
         self.inner.overlay.send(OverlayCmd::ReviewClosed);
         self.stale = true;
         approved
@@ -1690,6 +1999,19 @@ impl Session {
                     }
                     if now_ms() >= deadline || self.cancel.is_cancelled() {
                         return Exec::fail(format!("\"{text}\" did not appear"));
+                    }
+                    // The user does not have to wait this out to be heard.
+                    while let Ok(c) = self.inbox.try_recv() {
+                        self.on_ctl(c);
+                    }
+                    if self.paused || !self.pending_user.is_empty() {
+                        return Exec {
+                            ok: false,
+                            detail: format!(
+                                "stopped waiting for \"{text}\": the user said something new"
+                            ),
+                            stop: Stop::Yielded,
+                        };
                     }
                     self.sleep(120).await;
                 }

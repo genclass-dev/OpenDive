@@ -6,11 +6,13 @@
 
 use std::sync::Arc;
 
-use opendive_core::engine::{Engine, EngineConfig, EngineEvent, Outcome, Status, TurnTiming};
+use opendive_core::engine::{
+    Engine, EngineConfig, EngineEvent, Outcome, Status, TurnTiming, Vision,
+};
 use opendive_core::fake::{FakePlatform, Scene, ScriptModel};
 use opendive_core::model::ModelProvider;
 use opendive_core::overlay::NullOverlay;
-use opendive_core::types::{Flags, Input, Key, Role};
+use opendive_core::types::{Flags, Input, Key, Rect, Role};
 use serde::Serialize;
 
 /// Delay between an input and the fake screen showing its effect: one 60 Hz frame.
@@ -84,6 +86,15 @@ pub async fn run_observed(
 ) -> Report {
     let platform = (s.build)();
     let name = model.id();
+    // Pictures are for the practice desktops that have one to show.
+    let cfg = EngineConfig {
+        vision: if opendive_core::platform::Platform::has_pixels(&platform) {
+            Vision::Auto
+        } else {
+            Vision::Off
+        },
+        ..cfg
+    };
     let engine = Engine::new(
         Arc::new(platform.clone()),
         model,
@@ -184,6 +195,7 @@ pub fn scenarios() -> Vec<Scenario> {
         Scenario { name: "search", task: "Search for opendive and open the result called OpenDive documentation", script: &["type field \"Search\" \"opendive\" enter\nclick \"OpenDive documentation\"\ndone \"Opened\"\n"], build: search_app, check: search_check },
         Scenario { name: "form", task: "Fill in the contact form: first name Ada, last name Lovelace, email ada@example.com, city London, phone 555-0100, then press Save contact", script: &["type field \"First name\" \"Ada\"\ntype field \"Last name\" \"Lovelace\"\ntype field \"Email\" \"ada@example.com\"\ntype field \"City\" \"London\"\ntype field \"Phone\" \"555-0100\"\nclick \"Save contact\"\ndone \"Saved\"\n"], build: form_app, check: form_check },
         Scenario { name: "tabs", task: "Go to the Billing tab and change the plan to Team", script: &["click \"Billing\"\nclick \"Team\"\ndone \"Plan set to Team\"\n"], build: tabs_app, check: tabs_check },
+        Scenario { name: "look", task: "Count the red circles in the camera view and type the number into the Answer field", script: &["type field \"Answer\" \"4\"\ndone \"4 red circles\"\n"], build: look_app, check: look_check },
     ]
 }
 
@@ -226,6 +238,39 @@ fn label_of(scene: &Scene, id: Option<u32>) -> Option<String> {
 
 fn is_click(input: &Input) -> bool {
     matches!(input, Input::Click { .. })
+}
+
+// ---- look ---------------------------------------------------------------------------------
+
+/// What the camera in the practice app shows: four red circles among other shapes.
+const LOOK_JPEG: &[u8] = include_bytes!("../assets/look.jpg");
+
+/// A camera app: a preview the listing cannot describe, a few buttons and a field for the
+/// answer. The only way to do its task is to look.
+fn look_app() -> FakePlatform {
+    let mut s = Scene::new("Camera", "Camera");
+    for name in ["Take Photo", "Effects", "Timer", "Flip Camera"] {
+        s.add(Role::Button, name);
+    }
+    s.add(Role::TextField, "Answer");
+    let preview = s.add(Role::Group, "");
+    if let Some(e) = s.get_mut(preview) {
+        e.rect = Rect::new(280, 60, 700, 620);
+    }
+    let p = fake(s);
+    p.set_pixels(LOOK_JPEG.to_vec(), 768, 768);
+    p
+}
+
+fn look_check(p: &FakePlatform) -> Result<(), String> {
+    let answer = value(p, "Answer").unwrap_or_default().to_lowercase();
+    if answer.contains('4') || answer.contains("four") {
+        Ok(())
+    } else {
+        Err(format!(
+            "the answer is {answer:?}; the picture has 4 red circles"
+        ))
+    }
 }
 
 // ---- note ---------------------------------------------------------------------------------

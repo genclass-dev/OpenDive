@@ -712,3 +712,325 @@ async fn a_prepared_session_that_is_never_given_words_ends_silently() {
     assert_eq!(out.status, Status::Done);
     assert_eq!(platform.inputs().len(), 1);
 }
+
+// ---- Pictures, what came before, and going in circles ----
+
+/// The pictures in a request to the model, newest message last.
+fn pictures(model: &ScriptModel, request: usize) -> usize {
+    model.requests()[request]
+        .messages
+        .iter()
+        .flat_map(|m| m.parts.iter())
+        .filter(|p| !matches!(p, opendive_core::model::Part::Text(_)))
+        .count()
+}
+
+fn seeing(replies: &[&str]) -> Arc<ScriptModel> {
+    let mut model = ScriptModel::new(replies.iter().copied());
+    model.vision = true;
+    Arc::new(model)
+}
+
+fn auto_vision() -> EngineConfig {
+    EngineConfig {
+        vision: Vision::Auto,
+        ..cfg()
+    }
+}
+
+/// Stands in for a picture with something in it: large enough not to count as a flat colour.
+fn some_pixels() -> Vec<u8> {
+    vec![0x5A; 60_000]
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_request_starts_with_a_small_picture_of_what_the_listing_cannot_describe() {
+    let mut scene = Scene::new("Camera", "Camera");
+    scene.add(Role::Button, "Take Photo");
+    scene.add(Role::Button, "Effects");
+    scene.add(Role::Button, "Flip");
+    scene.add(Role::Button, "Timer");
+    scene.add(Role::Button, "Share");
+    let platform = FakePlatform::new(scene);
+    platform.set_pixels(some_pixels(), 768, 600);
+    let model = seeing(&["click \"Flip\"\n", "done \"two fingers\"\n"]);
+    let eng = engine(&platform, &model, auto_vision());
+    let out = eng.start("how many fingers am I holding up").await.unwrap();
+    assert_eq!(out.status, Status::Done);
+
+    // One picture was taken: small, and of a part of the window, not of the whole display.
+    let shots = platform.shots();
+    assert_eq!(shots.len(), 1, "{shots:?}");
+    assert_eq!(shots[0].max_side, 768);
+    let part = shots[0].region.expect("a part of the screen");
+    assert!(part.w < 1440 && part.h < 900, "{part:?}");
+    let first = last_user_text(&model, 0);
+    assert!(first.contains("@image "), "{first}");
+    assert!(first.contains(" part="), "{first}");
+    assert_eq!(pictures(&model, 0), 1);
+
+    // The second turn is in the same window: no new picture is taken, and the one it has is
+    // still in what the model is sent, so what it saw is not forgotten.
+    assert_eq!(pictures(&model, 1), 1);
+    assert!(!last_user_text(&model, 1).contains("@image"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn another_window_coming_to_the_front_brings_a_new_picture() {
+    let mut scene = Scene::new("Finder", "Desktop");
+    let open = scene.add(Role::Button, "Open Camera");
+    for name in ["One", "Two", "Three", "Four"] {
+        scene.add(Role::Button, name);
+    }
+    let platform = FakePlatform::new(scene);
+    platform.set_pixels(some_pixels(), 768, 600);
+    platform.on_input(move |scene, hit| {
+        if hit.element == Some(open) {
+            scene.app = "Camera".into();
+            scene.window = "Camera".into();
+        }
+    });
+    let model = seeing(&["click \"Open Camera\"\n", "done \"three\"\n"]);
+    let eng = engine(&platform, &model, auto_vision());
+    assert_eq!(
+        eng.start("count the fingers").await.unwrap().status,
+        Status::Done
+    );
+    assert_eq!(platform.shots().len(), 2);
+    // Only the newest picture is kept.
+    assert_eq!(pictures(&model, 1), 1);
+    assert!(last_user_text(&model, 1).contains("@image "));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_desktop_without_pixels_or_a_text_only_model_gets_no_glance() {
+    let scene = || {
+        let mut scene = Scene::new("App", "w");
+        for name in ["a", "b", "c", "d", "e"] {
+            scene.add(Role::Button, name);
+        }
+        scene
+    };
+    // No pixels (the practice desktop).
+    let platform = FakePlatform::new(scene());
+    let model = seeing(&["done\n"]);
+    engine(&platform, &model, auto_vision())
+        .start("x")
+        .await
+        .unwrap();
+    assert!(platform.shots().is_empty());
+    assert_eq!(pictures(&model, 0), 0);
+
+    // Pixels, but a model that cannot read pictures.
+    let platform = FakePlatform::new(scene());
+    platform.set_pixels(some_pixels(), 768, 600);
+    let model = Arc::new(ScriptModel::new(["done\n"]));
+    engine(&platform, &model, auto_vision())
+        .start("x")
+        .await
+        .unwrap();
+    assert!(platform.shots().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_next_request_is_told_what_was_done_just_before() {
+    let mut scene = Scene::new("App", "w");
+    scene.add(Role::Button, "Go");
+    let platform = FakePlatform::new(scene);
+    let model = Arc::new(ScriptModel::new([
+        "click \"Go\"\ndone \"opened the course page\"\n",
+        "done \"opened the other one\"\n",
+    ]));
+    let eng = engine(&platform, &model, cfg());
+    eng.start("open the course page").await.unwrap();
+    eng.start("now the other one").await.unwrap();
+    let first = last_user_text(&model, 0);
+    assert!(first.starts_with("@task open the course page\n"), "{first}");
+    let second = last_user_text(&model, 1);
+    assert!(
+        second.starts_with(
+            "@before open the course page => done: opened the course page\n@task now the other one\n"
+        ),
+        "{second}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_same_lines_with_nothing_changing_are_called_out_and_then_stopped() {
+    let mut scene = Scene::new("App", "w");
+    scene.add(Role::Button, "Dead button");
+    scene.add(Role::Button, "Other");
+    let platform = FakePlatform::new(scene);
+    let model = Arc::new(ScriptModel::new(["click \"Dead button\"\n"; 8]));
+    let eng = engine(&platform, &model, cfg());
+    let out = eng.start("press it").await.unwrap();
+    assert_eq!(out.status, Status::Failed);
+    assert!(out.summary.starts_with("stuck:"), "{}", out.summary);
+    // Asked four times, not eight; told after the second identical reply.
+    assert_eq!(model.requests().len(), 4);
+    assert!(!last_user_text(&model, 1).contains("@stuck"));
+    assert!(last_user_text(&model, 2).contains("@stuck "));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_same_lines_are_fine_while_the_screen_keeps_changing() {
+    let mut scene = Scene::new("App", "w");
+    let add = scene.add(Role::Button, "Add row");
+    scene.add(Role::Button, "Other");
+    let platform = FakePlatform::new(scene);
+    platform.on_input(move |scene, hit| {
+        if hit.element == Some(add) {
+            scene.add(Role::Row, "row");
+        }
+    });
+    let model = Arc::new(ScriptModel::new([
+        "click \"Add row\"\n",
+        "click \"Add row\"\n",
+        "click \"Add row\"\n",
+        "click \"Add row\"\n",
+        "click \"Add row\"\n",
+        "done \"five rows\"\n",
+    ]));
+    let eng = engine(&platform, &model, cfg());
+    let out = eng.start("add five rows").await.unwrap();
+    assert_eq!(out.status, Status::Done, "{}", out.summary);
+    assert_eq!(platform.scene().elements.len(), 7);
+}
+
+// ---- Being interrupted ----
+
+fn clicks(platform: &FakePlatform) -> usize {
+    platform
+        .inputs()
+        .iter()
+        .filter(|i| matches!(i, Input::Click { .. }))
+        .count()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn steps_planned_before_the_user_spoke_do_not_run() {
+    let mut scene = Scene::new("App", "w");
+    let first = scene.add(Role::Button, "First");
+    scene.add(Role::Button, "Second");
+    scene.add(Role::Button, "Third");
+    let platform = FakePlatform::new(scene);
+    // The whole reply arrives in one piece, so all three lines are ready to run at once.
+    let mut model = ScriptModel::new([
+        "click \"First\"\nclick \"Second\"\nclick \"Third\"\n",
+        "done \"went the other way\"\n",
+    ]);
+    model.piece_len = 10_000;
+    let model = Arc::new(model);
+    let eng = engine(&platform, &model, cfg());
+    // The user speaks while the first click is being carried out.
+    let speaker = eng.clone();
+    platform.on_input(move |_, hit| {
+        if hit.element == Some(first) {
+            speaker.heard("actually, do something else");
+        }
+    });
+    let out = eng.start("press all three").await.unwrap();
+    assert_eq!(out.status, Status::Done);
+    assert_eq!(clicks(&platform), 1, "only the step under way ran");
+    let second = last_user_text(&model, 1);
+    assert!(
+        second.contains("@user actually, do something else\n"),
+        "{second}"
+    );
+    assert!(
+        second.contains("not run: the user said something new"),
+        "{second}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_spoken_stop_ends_it_and_a_spoken_yes_or_no_answers_its_question() {
+    use opendive_core::engine::Heard;
+    let scene = || {
+        let mut scene = Scene::new("App", "w");
+        scene.add(Role::Button, "Go");
+        scene.add(Role::Button, "Other");
+        scene
+    };
+    let waiting = |events: &mut tokio::sync::broadcast::Receiver<EngineEvent>,
+                   what: &'static str| {
+        let mut events = events.resubscribe();
+        async move {
+            while let Ok(ev) = events.recv().await {
+                match (&ev, what) {
+                    (EngineEvent::Review { .. }, "review") => return,
+                    (EngineEvent::Say { .. }, "ask") => return,
+                    _ => {}
+                }
+            }
+        }
+    };
+
+    // Nothing running: words do nothing here.
+    let platform = FakePlatform::new(scene());
+    let model = Arc::new(ScriptModel::new(["done\n"]));
+    let eng = engine(&platform, &model, cfg());
+    assert_eq!(eng.heard("stop"), Heard::Nothing);
+
+    // "Stop." while it waits for an answer.
+    let model = Arc::new(ScriptModel::new(["ask \"which one?\"\n", "done\n"]));
+    let eng = engine(&platform, &model, cfg());
+    let mut events = eng.subscribe();
+    let handle = eng.start("x");
+    waiting(&mut events, "ask").await;
+    assert_eq!(eng.heard(" Stop. "), Heard::Stopped);
+    assert_eq!(handle.await.unwrap().status, Status::Stopped);
+
+    // A sentence with "stop" in it is a direction, not the end.
+    let model = Arc::new(ScriptModel::new(["ask \"which one?\"\n", "done \"ok\"\n"]));
+    let eng = engine(&platform, &model, cfg());
+    let mut events = eng.subscribe();
+    let handle = eng.start("x");
+    waiting(&mut events, "ask").await;
+    assert_eq!(eng.heard("Stop the timer first."), Heard::Told);
+    assert_eq!(handle.await.unwrap().status, Status::Done);
+    assert!(last_user_text(&model, 1).contains("@user Stop the timer first.\n"));
+
+    // A question that waits for a yes: "Yeah, go ahead." approves it, even after a pause.
+    for (said, expect, clicked) in [
+        ("Yeah.", Heard::Approved, 1),
+        ("No.", Heard::Declined, 0),
+        ("Use the other button instead", Heard::Told, 0),
+    ] {
+        let platform = FakePlatform::new(scene());
+        let model = Arc::new(ScriptModel::new([
+            "confirm \"press Go?\"\nclick \"Go\"\n",
+            "done \"finished\"\n",
+            "done \"finished\"\n",
+        ]));
+        let eng = engine(&platform, &model, cfg());
+        let mut events = eng.subscribe();
+        let handle = eng.start("x");
+        waiting(&mut events, "review").await;
+        tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+        eng.pause();
+        assert_eq!(eng.heard(said), expect, "{said}");
+        assert_eq!(handle.await.unwrap().status, Status::Done, "{said}");
+        assert_eq!(clicks(&platform), clicked, "{said}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_long_wait_ends_when_the_user_speaks() {
+    let mut scene = Scene::new("App", "w");
+    scene.add(Role::Button, "Go");
+    let platform = FakePlatform::new(scene);
+    let model = Arc::new(ScriptModel::new([
+        "waitfor \"never shown\" 20000\n",
+        "done \"moved on\"\n",
+    ]));
+    let eng = engine(&platform, &model, cfg());
+    let handle = eng.start("wait for it");
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let t = std::time::Instant::now();
+    assert_eq!(eng.heard("forget that"), opendive_core::engine::Heard::Told);
+    let out = handle.await.unwrap();
+    assert_eq!(out.status, Status::Done);
+    assert!(t.elapsed().as_millis() < 2_000, "{:?}", t.elapsed());
+    assert!(last_user_text(&model, 1).contains("@user forget that\n"));
+}

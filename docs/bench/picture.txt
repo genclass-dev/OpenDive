@@ -1,0 +1,7 @@
+What a picture adds to the time before the model's first text: gpt-6.1-terra on OpenAI's fast
+service tier, chat completions, 15 December 2026. The same request (a task and a short screen
+listing) sent with no picture, with a 768 px JPEG and with a 1568 px JPEG, seven rounds, the
+three taken in turn each round. One text-only request failed and is not counted.
+text only        first text: median  862 ms  (min  657, max 1239)  runs: 986 836 1239 889 780 657
+768 px picture   first text: median  762 ms  (min  625, max  922)  runs: 797 740 772 762 922 625 761
+1568 px picture  first text: median  967 ms  (min  772, max 1634)  runs: 1205 1634 968 772 794 967 773

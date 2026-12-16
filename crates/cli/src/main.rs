@@ -97,9 +97,18 @@ enum Cmd {
         /// A recording to use in place of the microphone (WAV)
         #[arg(long)]
         file: Option<PathBuf>,
-        /// Use a practice desktop instead of this computer: note, settings, export, search, form or tabs
+        /// Use a practice desktop instead of this computer: note, settings, export, search, form, tabs or look
         #[arg(long)]
         practice: Option<String>,
+        /// Close the microphone while a task runs, so nothing you say (or play aloud) can interrupt it
+        #[arg(long)]
+        no_interrupt: bool,
+        /// A second recording, played while the task runs as if you spoke over it (WAV)
+        #[arg(long, requires = "file")]
+        then: Option<PathBuf>,
+        /// Milliseconds after the task's first action at which the second recording starts
+        #[arg(long, default_value_t = 0, requires = "then")]
+        then_after: u64,
     },
     /// Check permissions, screen reading speed and the model connection
     Doctor {
@@ -133,13 +142,13 @@ enum Cmd {
         /// Runs per scenario
         #[arg(long, default_value_t = 1)]
         runs: u32,
-        /// One scenario: note, settings, export, search, form, tabs
+        /// One scenario: note, settings, export, search, form, tabs, look
         #[arg(long)]
         scenario: Option<String>,
     },
     /// Watch your model do one task on a practice desktop (touches nothing real)
     Demo {
-        /// note, settings, export, search, form or tabs
+        /// note, settings, export, search, form, tabs or look
         scenario: Option<String>,
     },
     /// Save, remove or list API keys
@@ -371,12 +380,18 @@ fn main() {
             once,
             file,
             practice,
+            no_interrupt,
+            then,
+            then_after,
         }) => listen::listen(
             cfg,
             listen::ListenArgs {
                 file,
                 practice,
                 once,
+                no_interrupt,
+                then,
+                then_after_ms: then_after,
             },
             ui,
         ),

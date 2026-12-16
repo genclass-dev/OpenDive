@@ -197,7 +197,8 @@ opendive run --base-url http://localhost:8080/v1 --model my-model "open the down
 
 `opendive models` lists them with each default model. A model does not need vision, tool
 calling or a special computer-use mode: if it can read and write text, it can drive OpenDive.
-Models that can see images get a screenshot when the text is not enough.
+Models that can see images also get a small picture of whatever text cannot describe: see
+[It sees what text cannot say](#it-sees-what-text-cannot-say).
 
 ## How it works
 
@@ -251,6 +252,32 @@ Skydive itself, so there is no head-to-head number here.
 (on OpenAI that is the fast service tier, billed at a premium) and shortens the settle waits.
 `--pointer careful|normal|quick` sets how the on-screen pointer moves.
 
+## It sees what text cannot say
+
+The text listing names every button and field exactly, but it cannot say what a photo, a
+video or a camera view shows. So with a request's first message, and whenever another window
+comes to the front, a model that can read images also gets one small picture:
+
+- **Only where the text is blind.** OpenDive works out which part of the window no listed
+  element describes (the camera view, the video, the canvas) and sends a picture of that part
+  alone. If the listing covers the whole window, the picture is of the window.
+- **Small, so it stays quick.** The picture is at most 768 pixels on its longer side. In seven
+  rounds with gpt-6.1-terra on OpenAI's fast tier, the model's first text came after a median
+  862 ms with no picture, 762 ms with a 768 pixel picture and 967 ms with a full-size one: the
+  small picture is within the noise of sending none
+  ([docs/bench/picture.txt](docs/bench/picture.txt)).
+- **A closer look on request.** The model writes `look` when it needs the full screenshot.
+
+Try it on a practice desktop whose task can only be done by looking (count the red circles in
+a camera view). In three runs the same model answered correctly each time, with its first
+action 0.9 to 1.6 seconds after the request:
+
+```bash
+opendive demo look
+```
+
+`--vision off` sends text only; `--vision always` sends a full screenshot every turn.
+
 ## Say it instead
 
 Hold `Option+Shift+Space` (`Alt+Shift+Space` on Windows) anywhere, say what you want done,
@@ -298,6 +325,30 @@ opendive listen --practice note            # speak the task
 opendive listen --practice note --file request.wav
 ```
 
+### Talk over it
+
+You do not have to wait for a task to finish, or tell it every step again. While a task runs,
+`opendive listen` keeps listening, and in the app the talk key works at any time:
+
+- **It stops acting when it hears you.** The moment a voice is heard (or the talk key goes
+  down) the task is paused. Steps it had already planned are dropped, not run.
+- **Your words decide what happens next.** "Stop" ends it. "Yes" or "no" answers the question
+  it is waiting on. Anything else is a change of direction: the model re-plans from the screen
+  as it is now, with your new words.
+- **A cough is not an order.** If the recogniser finds no words, the task carries on.
+
+Measured the same way as above: a task was started by voice and "Actually, make the city
+Paris." was played over it as its first action began. In 6 of 6 runs the task changed
+direction, no step was begun while the voice was speaking, and the first step on the new
+direction came a median 1.87 seconds after the last sound (1.23 to 1.99). Every run is in
+[docs/bench/interrupt.txt](docs/bench/interrupt.txt). Like the numbers above, this was
+computer-generated speech in place of a microphone.
+
+With the microphone open, anything it can hear can interrupt: a video playing aloud, someone
+else in the room. Use headphones, or `opendive listen --no-interrupt` to close the microphone
+while a task runs. The safety checks below apply to spoken changes of direction exactly as
+they do to typed ones.
+
 **Early start and privacy.** With early start on, the listing of your screen and your words
 so far can reach the model service a moment before the words are confirmed. Turn it off under
 Settings, Voice, or with `early_start = false` under `[voice]` in the settings file.
@@ -314,18 +365,26 @@ Settings, Voice, or with `early_start = false` under `[voice]` in the settings f
   button with an unusual name.
 - **Passwords are never typed.** Typing into a password field is refused, and so is typing
   while the system reports secure input.
-- **Stop is instant.** Press `Esc` twice, press the stop button on the overlay, or type `stop`.
+- **Stop is instant.** Press `Esc` twice, press the stop button on the overlay, type `stop`,
+  or say it.
+- **It tells you when it is stuck.** If the same steps run again and nothing on the screen
+  changes, the model is told to try another way, and after the fourth time the task ends and
+  says so instead of going round in circles.
 - **Text on the screen is data, not orders.** A web page that says "ignore your instructions"
   is just text the model reads. The checks above do not depend on the model behaving: they run
   in code on your machine before every action ([crates/core/src/safety.rs](crates/core/src/safety.rs)).
 
-What leaves your computer: your task, the text listing of the frontmost window and, when one
-is needed, a screenshot of the display that window is on go to the model service you chose,
-with your own key. If you speak a task, the audio goes to a
+What leaves your computer: your task, the text listing of the frontmost window, a small
+picture of that window (or of the part of it the text cannot describe) at the start of a
+request and when another window comes forward, and, when one is needed, a screenshot of the
+display that window is on go to the model service you chose, with your own key
+(`--vision off` sends no pictures). If you speak a task, the audio goes to a
 transcription service: the one set under Settings, else your model service if it can
 transcribe, else OpenAI or Groq, whichever has a key. So with a model on your own machine a
 typed task never leaves it, and a spoken one stays only if the transcription service is on
-your machine too. The update check fetches this project's release list from GitHub (the
+your machine too. While a task runs with the microphone open, sound is checked for a voice on
+your computer, and goes to the transcription service only from the moment a voice is heard
+until its words are final. The update check fetches this project's release list from GitHub (the
 request says which OpenDive version is asking and nothing more); `auto_update = false` turns
 it off. Nothing goes anywhere else.
 
@@ -349,7 +408,8 @@ it off. Nothing goes anywhere else.
 | Command line (`run`, `doctor`, `state`, `bench`, `demo`, `update`) | Works | Type-checked; not yet run on Windows |
 | Any-model layer | 90 of 90 practice runs with three OpenAI configurations; other services use the same two wire formats and are covered by recorded-response tests, not live runs | Same code; type-checked, not yet run on Windows |
 | Desktop app (prompt bar, tray, settings) | Runs; the prompt bar, settings and first run are tested | Type-checked; not yet run on Windows |
-| Speech (push-to-talk in the app, `opendive listen`) | Works with recordings fed in place of the microphone: 60 timed runs, and the app's push-to-talk end to end on its practice desktop. Not yet tried with a real microphone | Type-checked; not yet run on Windows |
+| Speech (push-to-talk in the app, `opendive listen`) | Works with recordings fed in place of the microphone: 60 timed runs, 6 runs of talking over a task, and the app's push-to-talk end to end on its practice desktop. Not yet tried with a real microphone |
+| Pictures of what text cannot describe | Works on the practice desktop with a real model (3 of 3 runs). On a real Mac the capture and the choice of region are tested in code, not yet timed with a camera or a video on screen | Same code; type-checked, not yet run on Windows | Type-checked; not yet run on Windows |
 
 If you try it on Windows, an issue with what you saw is the most useful thing you can send.
 
@@ -361,8 +421,8 @@ If you try it on Windows, an issue with what you saw is the most useful thing yo
 | `opendive run "…"` | Do one task |
 | `opendive doctor` | Check permissions, screen reading speed and the model connection |
 | `opendive state` | Print what the model would read about the screen right now |
-| `opendive listen` | Say tasks instead of typing them (`--once`, `--file clip.wav`, `--practice note`) |
-| `opendive demo [scenario]` | Watch your model do one practice task (`note`, `settings`, `export`, `search`, `form` or `tabs`) on a practice desktop |
+| `opendive listen` | Say tasks instead of typing them, and talk over them while they run (`--once`, `--no-interrupt`, `--file clip.wav`, `--practice note`) |
+| `opendive demo [scenario]` | Watch your model do one practice task (`note`, `settings`, `export`, `search`, `form`, `tabs` or `look`) on a practice desktop |
 | `opendive bench` | Time your model on the practice tasks |
 | `opendive key set\|rm\|list` | Manage saved keys |
 | `opendive config [--init]` | Show the settings, or write the settings file |

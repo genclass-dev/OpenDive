@@ -18,6 +18,7 @@ pub mod platform;
 pub mod prompt;
 pub mod resolve;
 pub mod safety;
+pub mod sight;
 pub mod types;
 
 pub use engine::{Engine, EngineConfig, EngineEvent, Outcome, Status};

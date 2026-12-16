@@ -97,7 +97,10 @@ reply held no action at all, the result says so in one line in brackets.
 |---|---|
 | `@task …` | what the user asked for |
 | `@user …` | something the user said while the session was running |
-| `@image WxH` | a screenshot of the display is attached to this message; `img@x,y` points into it |
+| `@image WxH` | a picture of the whole view is attached to this message; `img@x,y` points into it |
+| `@image WxH part=x,y,w,h` | the attached picture shows only that rectangle of the view: the part the listing cannot describe, or the window in front. Sent with a request's first observation and when another window comes forward |
+| `@before request => result` | a request carried out a moment ago and how it ended, so "it" or "the other one" make sense; context only |
+| `@stuck …` | the last reply repeated the one before and the screen did not change |
 | `@image unavailable (…)` | a screenshot was wanted but could not be attached, with the reason |
 | `@earlier …` | a summary that replaces old turns when the conversation is compacted |
 

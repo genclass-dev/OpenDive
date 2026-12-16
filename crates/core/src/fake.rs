@@ -99,6 +99,10 @@ struct State {
     urls: Vec<String>,
     handler: Option<Handler>,
     cursor: Point,
+    /// What a screenshot returns, when this desktop has been given pixels: a JPEG and its size.
+    pixels: Option<(Vec<u8>, u32, u32)>,
+    /// Every screenshot asked for.
+    shots: Vec<ShotOpts>,
 }
 
 type ScreenSink = Arc<dyn Fn(ScreenChange) + Send + Sync>;
@@ -164,6 +168,8 @@ impl FakePlatform {
                     urls: Vec::new(),
                     handler: None,
                     cursor: Point::default(),
+                    pixels: None,
+                    shots: Vec::new(),
                 }),
                 screen_sinks: Mutex::new(Vec::new()),
                 user_sinks: Mutex::new(Vec::new()),
@@ -178,6 +184,17 @@ impl FakePlatform {
     /// React to inputs: called after the built-in behaviour, free to change the scene.
     pub fn on_input(&self, f: impl FnMut(&mut Scene, &Hit) + Send + 'static) {
         self.shared.state.lock().handler = Some(Box::new(f));
+    }
+
+    /// Give this desktop pixels: every screenshot from now on returns this JPEG, whatever
+    /// part of the screen was asked for.
+    pub fn set_pixels(&self, jpeg: Vec<u8>, width: u32, height: u32) {
+        self.shared.state.lock().pixels = Some((jpeg, width, height));
+    }
+
+    /// Every screenshot that was asked for, in order.
+    pub fn shots(&self) -> Vec<ShotOpts> {
+        self.shared.state.lock().shots.clone()
     }
 
     /// How many times the screen was read.
@@ -314,14 +331,30 @@ impl Platform for FakePlatform {
         })
     }
 
-    fn screenshot(&self, _opts: &ShotOpts) -> Result<Shot> {
-        // A tiny valid-looking payload; the fake has no pixels.
-        Ok(Shot {
-            jpeg: vec![0xFF, 0xD8, 0xFF, 0xD9],
-            width: 1440,
-            height: 900,
-            region: Rect::new(0, 0, 1440, 900),
-        })
+    fn screenshot(&self, opts: &ShotOpts) -> Result<Shot> {
+        let mut state = self.shared.state.lock();
+        state.shots.push(opts.clone());
+        let region = opts.region.unwrap_or(Rect::new(0, 0, 1440, 900));
+        match &state.pixels {
+            // Pixels it was given stand for whatever region was asked for.
+            Some((jpeg, width, height)) => Ok(Shot {
+                jpeg: jpeg.clone(),
+                width: *width,
+                height: *height,
+                region,
+            }),
+            // A tiny valid-looking payload; the fake has no pixels.
+            None => Ok(Shot {
+                jpeg: vec![0xFF, 0xD8, 0xFF, 0xD9],
+                width: 1440,
+                height: 900,
+                region: Rect::new(0, 0, 1440, 900),
+            }),
+        }
+    }
+
+    fn has_pixels(&self) -> bool {
+        self.shared.state.lock().pixels.is_some()
     }
 
     fn watch_screen(&self, sink: Arc<dyn Fn(ScreenChange) + Send + Sync>) -> Result<Guard> {

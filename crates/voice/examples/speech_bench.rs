@@ -3,7 +3,7 @@
 //
 //   OPENAI_API_KEY=... cargo run --release --example speech_bench -- [options] name=file.wav ...
 //
-// `name` is a practice task from opendive-bench (note, settings, export, search, form, tabs)
+// `name` is a practice task from opendive-bench (note, settings, export, search, form, tabs, look)
 // and the file a recording of someone saying that task.
 // Options: --runs N, --mode early|plain|upload|all, --release-ms N (how long after the last
 // sound the talk key is released), --hands-free, --model ID, --stt-model ID, --delay minimal|low

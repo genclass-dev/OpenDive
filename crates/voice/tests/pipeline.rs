@@ -379,3 +379,143 @@ async fn words_spoken_while_a_task_runs_go_to_that_task() {
         requests[1].messages.last().unwrap().text()
     );
 }
+
+// ---- Talking over a running task ----
+
+/// A task that clicks, waits, and would click twice more; and how many clicks happened.
+fn busy() -> (FakePlatform, Arc<ScriptModel>, Engine) {
+    let mut scene = Scene::new("Notes", "All Notes");
+    scene.add(Role::Button, "New Note");
+    let platform = FakePlatform::new(scene);
+    let mut model = ScriptModel::new([
+        "click \"New Note\"\nwait 250\nclick \"New Note\"\nclick \"New Note\"\n",
+        "done \"ok\"\n",
+    ]);
+    model.piece_len = 10_000;
+    let model = Arc::new(model);
+    let engine = Engine::new(
+        Arc::new(platform.clone()),
+        model.clone(),
+        Arc::new(NullOverlay),
+        EngineConfig {
+            settle: SettleConfig {
+                react_ms: 60,
+                quiet_ms: 15,
+                max_ms: 400,
+                fallback_ms: 30,
+            },
+            vision: Vision::Off,
+            ..EngineConfig::default()
+        },
+    );
+    (platform, model, engine)
+}
+
+fn clicks(platform: &FakePlatform) -> usize {
+    platform
+        .inputs()
+        .iter()
+        .filter(|i| matches!(i, opendive_core::types::Input::Click { .. }))
+        .count()
+}
+
+async fn clicked(platform: &FakePlatform, n: usize) {
+    for _ in 0..400 {
+        if clicks(platform) >= n {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    panic!("{} clicks, not {n}", clicks(platform));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_voice_stops_the_task_acting_and_a_spoken_stop_ends_it() {
+    use opendive_core::engine::Heard;
+    let (platform, model, engine) = busy();
+    let stt = Stt::default();
+    let session = engine.start("press it three times");
+    clicked(&platform, 1).await;
+
+    // No talk key: the task is paused when the voice is heard, not before.
+    let turn = Turn::begin(&engine, &stt, TurnOpts::hands_free(), None);
+    turn.push(&speech(200));
+    // Long enough for the wait to end and the next click to be due.
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    assert_eq!(
+        clicks(&platform),
+        1,
+        "nothing ran while the user was speaking"
+    );
+
+    stt.hears(SttEvent::Final("Stop.".into()));
+    let result = turn.result().await;
+    assert_eq!(result.heard, Some(Heard::Stopped));
+    assert!(result.said && result.session.is_none());
+    assert_eq!(session.await.unwrap().status, Status::Stopped);
+    assert_eq!(clicks(&platform), 1);
+    assert_eq!(model.requests().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_sound_that_was_not_words_lets_the_task_carry_on() {
+    let (platform, model, engine) = busy();
+    let stt = Stt::default();
+    let session = engine.start("press it three times");
+    clicked(&platform, 1).await;
+
+    let turn = Turn::begin(&engine, &stt, TurnOpts::hands_free(), None);
+    turn.push(&speech(200));
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(clicks(&platform), 1);
+    // A cough: the recogniser finds no words in it.
+    stt.hears(SttEvent::Final(String::new()));
+    let result = turn.result().await;
+    assert!(!result.said && result.heard.is_none());
+
+    // The task was let go: it reads the screen again and finishes.
+    assert_eq!(session.await.unwrap().status, Status::Done);
+    assert_eq!(model.requests().len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_talk_key_pauses_the_task_before_a_word_is_said() {
+    use opendive_core::engine::Heard;
+    let (platform, model, engine) = busy();
+    let stt = Stt::default();
+    let session = engine.start("press it three times");
+    clicked(&platform, 1).await;
+
+    // The key goes down and nothing has been said yet.
+    let turn = Turn::begin(&engine, &stt, TurnOpts::default(), None);
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    assert_eq!(clicks(&platform), 1, "it waits while the key is held");
+
+    turn.push(&speech(150));
+    turn.end();
+    stt.hears(SttEvent::Final("Press it only once more.".into()));
+    let result = turn.result().await;
+    assert_eq!(result.heard, Some(Heard::Told));
+    assert_eq!(session.await.unwrap().status, Status::Done);
+    let second = model.requests()[1].messages.last().unwrap().text();
+    assert!(
+        second.contains("@user Press it only once more.\n"),
+        "{second}"
+    );
+    assert_eq!(clicks(&platform), 1, "what was planned before did not run");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancelled_key_press_lets_the_task_carry_on() {
+    let (platform, model, engine) = busy();
+    let stt = Stt::default();
+    let session = engine.start("press it three times");
+    clicked(&platform, 1).await;
+    let turn = Turn::begin(&engine, &stt, TurnOpts::default(), None);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    turn.cancel();
+    let result = turn.result().await;
+    assert!(result.cancelled);
+    assert_eq!(session.await.unwrap().status, Status::Done);
+    assert_eq!(model.requests().len(), 2);
+}

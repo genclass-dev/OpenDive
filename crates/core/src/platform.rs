@@ -47,6 +47,12 @@ pub trait Platform: Send + Sync + 'static {
     /// Capture the screen once, already scaled and JPEG-encoded.
     fn screenshot(&self, opts: &ShotOpts) -> Result<Shot>;
 
+    /// False for a desktop with no pixels to show (the practice desktop). The engine then sends
+    /// a picture only when the model asks for one.
+    fn has_pixels(&self) -> bool {
+        true
+    }
+
     /// Call `sink` every time the screen content changes, from a backend thread. Used to know
     /// when the screen has settled after an action. The sink must return quickly.
     fn watch_screen(&self, sink: Arc<dyn Fn(ScreenChange) + Send + Sync>) -> Result<Guard>;

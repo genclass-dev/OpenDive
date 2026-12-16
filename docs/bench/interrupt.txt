@@ -1,0 +1,18 @@
+Talking over a running task: the practice desktop "form", gpt-6.1-terra on OpenAI's fast
+service tier, OpenAI's streaming and upload recognisers, 15 December 2026.
+
+A spoken request (computer-generated speech, played at speaking pace in place of a microphone)
+starts the task. A second recording, "Actually, make the city Paris.", starts playing the
+moment the task's first action begins. Times are from the last sound of that second recording.
+
+Command: opendive --json listen --practice form --file form.wav --then paris.wav --speed fastest
+
+run  result      steps begun while speaking  words confirmed  next step
+1    redirected  0                              630 ms          1229 ms
+2    redirected  0                             1069 ms          1715 ms
+3    redirected  0                             1360 ms          1962 ms
+4    redirected  0                             1063 ms          1963 ms
+5    redirected  0                             1294 ms          1986 ms
+6    redirected  0                             1224 ms          1773 ms
+
+median: words confirmed 1146 ms, next step 1867 ms (range 1229 to 1986)
