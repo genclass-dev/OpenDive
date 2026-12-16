@@ -128,7 +128,10 @@ fn build(state: &AppState, task: &str) -> Result<Runtime, StartError> {
     }
     let model = build_model(&cfg)
         .map_err(|e| StartError::new("no_model", plain(&e), "model", "Open Settings"))?;
-    Ok(Runtime::with_parts(cfg, platform, model, overlay).remembering())
+    // The app stays open, so it serves the pages of mini apps itself.
+    Ok(Runtime::with_parts(cfg, platform, model, overlay)
+        .remembering()
+        .with_apps(opendive_runtime::apps::Host::Here { runner: None }))
 }
 
 /// Send every engine event to the windows until the engine goes away.

@@ -106,7 +106,8 @@ pub(crate) fn open(
         Arc::new(NullOverlay)
     };
 
-    let runtime = Runtime::with_parts(cfg, platform, model, overlay.clone());
+    let runtime = Runtime::with_parts(cfg, platform, model, overlay.clone())
+        .with_apps(crate::apps_cmd::host());
     let _ = slot.set(runtime.engine.clone());
     Ok((runtime, overlay))
 }

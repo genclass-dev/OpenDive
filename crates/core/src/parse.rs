@@ -479,6 +479,12 @@ fn parse_line(s: &str) -> Result<Action, String> {
         "url" | "goto" => Action::Url {
             url: c.str().ok_or("expected an address in quotes")?,
         },
+        "app" | "miniapp" => Action::App {
+            request: c
+                .str()
+                .filter(|r| !r.trim().is_empty())
+                .ok_or("expected what the mini app should do, in quotes")?,
+        },
         "wait" => Action::Wait {
             ms: c.num().unwrap_or(300).clamp(0, 30_000) as u32,
         },
@@ -531,6 +537,23 @@ mod tests {
             Some(Line::Action { action, .. }) => action,
             other => panic!("not an action: {other:?}"),
         }
+    }
+
+    #[test]
+    fn a_mini_app_is_asked_for_in_words() {
+        assert_eq!(
+            one("app \"Say do your work when I look away\""),
+            Action::App {
+                request: "Say do your work when I look away".into()
+            }
+        );
+        let mut p = ActionParser::new();
+        let mut lines = p.push("app \"\"\n");
+        lines.extend(p.finish());
+        assert!(
+            !matches!(lines.first(), Some(Line::Action { .. })),
+            "an app with no wish is not an action: {lines:?}"
+        );
     }
 
     #[test]

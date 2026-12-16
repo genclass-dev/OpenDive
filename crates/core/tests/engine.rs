@@ -1363,3 +1363,84 @@ async fn a_reply_that_may_have_depended_on_a_picture_is_never_replayed_whole() {
     assert_eq!(out.summary, "three fingers");
     assert_eq!(model.requests().len(), 1);
 }
+
+/// A builder that only remembers what it was asked for.
+struct NotedBuilder {
+    asked: parking_lot::Mutex<Vec<String>>,
+    answer: std::result::Result<String, String>,
+}
+
+#[async_trait::async_trait]
+impl opendive_core::apps::AppBuilder for NotedBuilder {
+    async fn build(&self, request: &str) -> std::result::Result<String, String> {
+        self.asked.lock().push(request.to_string());
+        self.answer.clone()
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_wish_to_keep_watching_is_handed_to_the_app_builder() {
+    let platform = FakePlatform::new(Scene::new("App", "w"));
+    let model = Arc::new(ScriptModel::new([
+        "app \"Say do your work when the user looks away\"\ndone \"Focus guard is open: press Start\"\n",
+    ]));
+    let eng = engine(&platform, &model, cfg());
+    let builder = Arc::new(NotedBuilder {
+        asked: Default::default(),
+        answer: Ok("made focus-guard\n and opened it".into()),
+    });
+    eng.build_apps_with(builder.clone());
+    let out = eng.start("nag me when I look away").await.unwrap();
+    assert_eq!(out.status, Status::Done);
+    assert_eq!(
+        *builder.asked.lock(),
+        ["Say do your work when the user looks away"]
+    );
+    assert_eq!(model.requests().len(), 1, "one turn: the app, then done");
+    assert!(model.requests()[0].system.contains("MINI APPS"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_model_is_told_what_the_builder_said_or_that_there_is_none() {
+    // With a builder that fails: its reason, on a fail line, and the rest of the reply dropped.
+    let platform = FakePlatform::new(Scene::new("App", "w"));
+    let model = Arc::new(ScriptModel::new([
+        "app \"count my fingers\"\ndone \"never reached\"\n",
+        "done \"could not build it\"\n",
+    ]));
+    let eng = engine(&platform, &model, cfg());
+    eng.build_apps_with(Arc::new(NotedBuilder {
+        asked: Default::default(),
+        answer: Err("the model wrote no program".into()),
+    }));
+    let out = eng.start("count my fingers all day").await.unwrap();
+    assert_eq!(out.summary, "could not build it");
+    let told = last_user_text(&model, 1);
+    assert!(
+        told.contains("fail app \"count my fingers\": the model wrote no program"),
+        "{told}"
+    );
+
+    // Without a builder at all the action fails and says so.
+    let model = Arc::new(ScriptModel::new([
+        "app \"count my fingers\"\n",
+        "done \"not here\"\n",
+    ]));
+    let eng = engine(&platform, &model, cfg());
+    eng.start("count my fingers all day").await.unwrap();
+    assert!(last_user_text(&model, 1).contains("mini apps cannot be built here"));
+
+    // With one that works the model reads the builder's own line.
+    let model = Arc::new(ScriptModel::new([
+        "app \"count my fingers\"\n",
+        "done \"ready\"\n",
+    ]));
+    let eng = engine(&platform, &model, cfg());
+    eng.build_apps_with(Arc::new(NotedBuilder {
+        asked: Default::default(),
+        answer: Ok("made finger-count; the user presses Start".into()),
+    }));
+    eng.start("count my fingers all day").await.unwrap();
+    assert!(last_user_text(&model, 1)
+        .contains("ok app \"count my fingers\": made finger-count; the user presses Start"));
+}

@@ -111,7 +111,7 @@ jobs:
           toolchain: ""
           patch-artifact: ${{ inputs.patch-artifact }}
       - name: Watcher, parity and release tool tests
-        run: node --test "tools/parity/test/*.test.mjs" "tools/release/test/*.test.mjs"
+        run: node --test "tools/parity/test/*.test.mjs" "tools/release/test/*.test.mjs" "crates/apps/webtest/*.test.mjs"
 
   windows-check:
     name: type-check ${{ matrix.target }}

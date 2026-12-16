@@ -1,6 +1,7 @@
 //! OpenDive runtime: settings, key storage, and the wiring of screen, model and overlay that
 //! the command-line program and the desktop app share.
 
+pub mod apps;
 pub mod config;
 pub mod doctor;
 pub mod habits;
@@ -61,6 +62,17 @@ impl Runtime {
             self.engine
                 .remember_in(Arc::new(habits::FileHabits::open()));
         }
+        self
+    }
+
+    /// Let the agent have mini apps written (its `app` action), with their pages served
+    /// from `host`.
+    pub fn with_apps(self, host: apps::Host) -> Self {
+        self.engine.build_apps_with(Arc::new(apps::Maker::new(
+            self.model.clone(),
+            apps::user_apps(),
+            host,
+        )));
         self
     }
 

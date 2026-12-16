@@ -16,6 +16,7 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 use crate::action::{Action, ScrollDir, Target};
+use crate::apps::AppBuilder;
 use crate::clock::{now_ms, now_us};
 use crate::encode::{Encoder, ObsKind};
 use crate::error::{Error, Result};
@@ -355,6 +356,8 @@ struct Inner {
     asking: AtomicBool,
     /// Where what worked before is kept, when this engine remembers.
     habits: Mutex<Option<Arc<dyn HabitStore>>>,
+    /// Who writes mini apps, when this engine can have them written.
+    apps: Mutex<Option<Arc<dyn AppBuilder>>>,
 }
 
 /// What is being learned from a request's first reply.
@@ -485,6 +488,7 @@ impl Engine {
                 reviewing: AtomicBool::new(false),
                 asking: AtomicBool::new(false),
                 habits: Mutex::new(None),
+                apps: Mutex::new(None),
             }),
         }
     }
@@ -552,6 +556,12 @@ impl Engine {
     /// time (see `habit`). Off until this is called.
     pub fn remember_in(&self, store: Arc<dyn HabitStore>) {
         *self.inner.habits.lock() = Some(store);
+    }
+
+    /// Let sessions have mini apps written (the `app` action). Without this the action fails
+    /// and the model is told so.
+    pub fn build_apps_with(&self, builder: Arc<dyn AppBuilder>) {
+        *self.inner.apps.lock() = Some(builder);
     }
 
     /// Words the user spoke while a session is running. A short "stop" ends it; a yes or a no
@@ -2309,6 +2319,45 @@ impl Session {
                     self.sleep(60).await;
                 }
                 Exec::ok()
+            }
+            Action::App { request } => {
+                let Some(builder) = self.inner.apps.lock().clone() else {
+                    return Exec::fail(
+                        "mini apps cannot be built here; say so, or do what can be done now",
+                    );
+                };
+                // Writing one takes a model a few seconds: say what is going on meanwhile.
+                let note = "Writing a mini app".to_string();
+                self.inner
+                    .overlay
+                    .send(OverlayCmd::Caption(Some(note.clone())));
+                self.emit(EngineEvent::Say {
+                    who: Who::Agent,
+                    text: note,
+                });
+                let t = now_ms();
+                let made = tokio::select! {
+                    made = builder.build(request.trim()) => made,
+                    _ = self.cancel.cancelled() => {
+                        return Exec {
+                            ok: false,
+                            detail: "stopped".into(),
+                            stop: Stop::Stopped,
+                        };
+                    }
+                };
+                match made {
+                    Ok(what) => {
+                        // It usually opens in the browser: let that come to the front.
+                        self.settle(t, 1500).await;
+                        Exec {
+                            ok: true,
+                            detail: what.split_whitespace().collect::<Vec<_>>().join(" "),
+                            stop: Stop::No,
+                        }
+                    }
+                    Err(why) => Exec::fail(why.split_whitespace().collect::<Vec<_>>().join(" ")),
+                }
             }
             Action::Url { url } => {
                 if let Some(stop) = self.gate(action, None).await {

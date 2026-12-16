@@ -210,8 +210,11 @@ pub fn portable(raw: &str, action: &Action, snap: &Snapshot) -> Option<String> {
         Action::Type { target: None, .. } | Action::Scroll { target: None, .. } => {
             return Some(raw.to_string())
         }
-        // A question, a request for approval or for a picture is asked afresh every time.
-        Action::Look | Action::Ask { .. } | Action::Confirm { .. } => return None,
+        // A question, a request for approval or for a picture is asked afresh every time. So
+        // is a mini app: the builder decides whether one that exists already will do.
+        Action::Look | Action::Ask { .. } | Action::Confirm { .. } | Action::App { .. } => {
+            return None
+        }
         Action::Drag { from, to } => {
             let by_name = |t: &Target| matches!(t, Target::Label { .. });
             return (by_name(from) && by_name(to)).then(|| raw.to_string());

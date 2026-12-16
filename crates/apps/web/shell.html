@@ -1,0 +1,97 @@
+<!doctype html>
+<!--
+  The page every OpenDive mini app runs in. The same file is served for every app at
+  /a/<name>/ and reads the name from its own address.
+
+  Invariants:
+  - No script in this file: the Content-Security-Policy allows scripts from this origin only,
+    so all behaviour is in /od/sdk.js.
+  - No fonts, images or styles from anywhere else.
+  - The camera preview is hidden until the person asks for it.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>OpenDive mini app</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff; --fg: #16181d; --dim: #5d6470; --line: #d9dce1; --panel: #f4f5f7;
+    --accent: #1f5fd0; --accent-fg: #ffffff; --bad: #b3261e; --bad-bg: #fbeae9; --warn: #8a5a00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171b; --fg: #e8eaee; --dim: #9aa1ad; --line: #30343c; --panel: #1d2026;
+      --accent: #7aa7ff; --accent-fg: #0d1320; --bad: #ff8a80; --bad-bg: #3a1c1a; --warn: #e0b060;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 560px; margin: 0 auto; padding: 28px 20px 40px; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 650; }
+  #od-about { margin: 0 0 14px; color: var(--dim); }
+  #od-needs-row { display: flex; gap: 8px; align-items: center; margin: 0 0 18px; color: var(--dim); font-size: 13px; }
+  #od-needs { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; flex-wrap: wrap; }
+  #od-needs li { border: 1px solid var(--line); padding: 1px 8px; color: var(--fg); }
+  .row { display: flex; gap: 14px; align-items: center; margin: 0 0 16px; }
+  button {
+    font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--fg);
+    padding: 6px 14px; cursor: pointer;
+  }
+  button:disabled { opacity: 0.5; cursor: default; }
+  #od-button { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; min-width: 92px; padding: 9px 18px; }
+  #od-status { color: var(--dim); }
+  #od-show { font-size: 44px; line-height: 1.15; font-weight: 650; margin: 6px 0 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #od-error-box { border: 1px solid var(--bad); background: var(--bad-bg); color: var(--bad); padding: 10px 12px; margin: 0 0 16px; }
+  #od-error { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #od-preview-row { margin: 0 0 16px; font-size: 13px; color: var(--dim); }
+  #od-preview { margin-top: 8px; }
+  /* The preview is a mirror, the way people expect to see themselves. */
+  #od-preview video, #od-preview img { width: 100%; max-width: 320px; display: block; transform: scaleX(-1); border: 1px solid var(--line); }
+  h2 { font-size: 13px; font-weight: 600; color: var(--dim); margin: 22px 0 6px; }
+  #od-log { list-style: none; margin: 0; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); height: 180px; overflow: auto; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  #od-log li { white-space: pre-wrap; overflow-wrap: anywhere; }
+  #od-log li.warn { color: var(--warn); }
+  #od-log li.error { color: var(--bad); }
+  #od-stats { font-size: 12px; color: var(--dim); margin: 8px 0 0; min-height: 1.4em; }
+  footer { font-size: 12px; color: var(--dim); margin-top: 18px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main id="od-shell">
+  <h1 id="od-name">Mini app</h1>
+  <p id="od-about"></p>
+  <div id="od-needs-row" hidden><span>Uses</span><ul id="od-needs"></ul></div>
+
+  <div class="row">
+    <button id="od-button" type="button" disabled>Start</button>
+    <span id="od-status" role="status">Loading</span>
+  </div>
+
+  <div id="od-error-box" hidden>
+    <p id="od-error"></p>
+    <button id="od-reload" type="button">Reload</button>
+  </div>
+
+  <div id="od-show" hidden></div>
+
+  <div id="od-preview-row" hidden>
+    <label><input id="od-preview-toggle" type="checkbox"> Show camera</label>
+    <div id="od-preview" hidden></div>
+  </div>
+
+  <h2>Log</h2>
+  <ul id="od-log"></ul>
+  <p id="od-stats"></p>
+
+  <footer>Runs on this computer. This page cannot send the camera or the microphone anywhere.</footer>
+</main>
+<script type="module" src="/od/sdk.js"></script>
+</body>
+</html>

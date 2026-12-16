@@ -73,6 +73,11 @@ pub enum Action {
     Url {
         url: String,
     },
+    /// Have a mini app written and opened: a small program that keeps running on this
+    /// computer after the session is over (see `apps`).
+    App {
+        request: String,
+    },
     /// Pause for a fixed time (rarely needed; the engine already waits for the screen to settle).
     Wait {
         ms: u32,
@@ -127,6 +132,7 @@ impl Action {
                 | Action::Drag { .. }
                 | Action::Open { .. }
                 | Action::Url { .. }
+                | Action::App { .. }
         )
     }
 
@@ -147,6 +153,7 @@ impl Action {
             Action::Drag { .. } => "drag",
             Action::Open { .. } => "open",
             Action::Url { .. } => "url",
+            Action::App { .. } => "app",
             Action::Wait { .. } => "wait",
             Action::WaitFor { .. } => "waitfor",
             Action::Look => "look",

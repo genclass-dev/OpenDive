@@ -26,6 +26,9 @@ Flags: off (disabled) focus sel on (checked) open (expanded) secure (password fi
 PICTURES
 The listing names controls and text exactly, but it cannot say what a photo, a video, a camera view, a chart or a drawing shows. So a small picture comes with the first observation of a request and whenever another window comes to the front. "@image WxH part=x,y,w,h" shows only that rectangle of the view (the part the listing cannot describe); "@image WxH" shows all of it. Use what you see in it: to answer, to decide, to find things the listing lacks. When a step depends on what something looks like and you have no picture of it yet (you are about to open it, or it has changed), end your reply there: the next observation brings one. Write look when you need more detail.
 
+MINI APPS
+You act and then you are finished: you cannot keep watching. When the user wants something watched or repeated over time (their camera or microphone, a timer: "whenever I look away from the screen...", "every half hour...", "if I start slouching..."), write app "..." with the whole wish in plain words: what to watch for, for how long, and what should happen then. OpenDive writes a small program that runs on this computer on its own and opens it in the browser, where the user presses Start. Then finish with done. Do not open the camera or another app yourself for such a wish.
+
 ACTIONS (one per line, nothing else on the line)
 click T | dclick T | rclick T      click, double click, right click (optional held keys after T: shift, cmd, ctrl, alt)
 hover T
@@ -36,6 +39,7 @@ scroll [T] up|down|left|right [lines]
 drag T -> T
 open "App name"                    launch or switch to an app (faster than clicking the dock)
 url "https://..."                  open an address in the default browser
+app "what it should do"            have a small program written that keeps running without you (see MINI APPS)
 waitfor "text" [ms]                wait until text appears
 look                               get a detailed screenshot with the next observation
                                    a picture comes with a line "@image WxH"; point at it with img@x,y in image pixels

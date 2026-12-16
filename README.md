@@ -415,6 +415,47 @@ they do to typed ones.
 so far can reach the model service a moment before the words are confirmed. Turn it off under
 Settings, Voice, or with `early_start = false` under `[voice]` in the settings file.
 
+## It writes its own small programs
+
+A model that looks at every camera frame is slow, and it costs money for as long as it
+watches. So when something has to be watched over time, OpenDive has the model write a
+**mini app** once: a small program that keeps running on your computer and reacts to your
+camera or microphone with [MediaPipe](https://ai.google.dev/edge/mediapipe), with no model
+call while it runs.
+
+```bash
+opendive run "look at my camera, and any time I look away or down at my phone, say do your work"
+```
+
+Or say it to `opendive listen`. The agent hands the wish to the app writer, the page opens in
+your browser, and you press Start once.
+
+- **Written once, then free to run.** In one run gpt-6.1-terra wrote the look-away app 2.3
+  seconds after a spoken request. After that nothing is sent to any model: on this Mac one
+  check of the camera picture took 8.6 ms, four times a second.
+- **What a mini app can use.** Your face (looking away, looking down, eyes closed, a smile),
+  hands and raised fingers, named gestures, 80 everyday objects (a phone, a cup), body
+  posture, how loud the room is, timers, the system voice, built-in sounds or a clip of your
+  own, a notification, and text on its page.
+- **It cannot send anything out.** The page comes from 127.0.0.1 with a policy that blocks
+  every request to anywhere else. MediaPipe's files are fetched once by OpenDive (from
+  jsDelivr and Google's model store) and served from your disk after that. A mini app has no
+  way to upload what the camera sees.
+- **It cannot touch your computer unless you say so.** A mini app that wants OpenDive to act
+  ("open my music when I give a thumbs up") is refused until you run
+  `opendive apps allow NAME computer`.
+- **Yours to read and change.** `opendive apps show NAME` prints the program,
+  `opendive apps change NAME "wait three seconds first"` has it rewritten, and
+  `opendive apps sound NAME clip.mp3` gives it a clip of yours to play.
+
+The reference the model writes against is one page: [crates/apps/web/SDK.md](crates/apps/web/SDK.md).
+
+How it was checked: the real model wrote the app, and it ran on the real local server in a
+headless browser whose camera was a video file (a face, then nobody, then the face again).
+It said "Do your work" 1.5 seconds after the face left, once more six seconds later, and went
+quiet when the face came back, with no request leaving the machine. It has not been tried
+with a real camera and a real person yet.
+
 ## You stay in control
 
 - **Your input always wins.** Touch the mouse or keyboard and OpenDive pauses, then picks up
@@ -471,6 +512,7 @@ it off. Nothing goes anywhere else.
 | Any-model layer | 90 of 90 practice runs with three OpenAI configurations; other services use the same two wire formats and are covered by recorded-response tests, not live runs | Same code; type-checked, not yet run on Windows |
 | Desktop app (prompt bar, tray, settings) | Runs; the prompt bar, settings and first run are tested | Type-checked; not yet run on Windows |
 | Speech (push-to-talk in the app, `opendive listen`) | Works with recordings fed in place of the microphone: 60 timed runs, 6 runs of talking over a task, and the app's push-to-talk end to end on its practice desktop. Not yet tried with a real microphone |
+| Mini apps (camera and microphone programs the agent writes) | Works with a real model and a camera fed from a file, in a headless browser. Not yet tried with a real camera | Same code; type-checked, not yet run on Windows |
 | Pictures of what text cannot describe | Works on the practice desktop with a real model (3 of 3 runs). On a real Mac the capture and the choice of region are tested in code, not yet timed with a camera or a video on screen | Same code; type-checked, not yet run on Windows | Type-checked; not yet run on Windows |
 
 If you try it on Windows, an issue with what you saw is the most useful thing you can send.
@@ -486,6 +528,7 @@ If you try it on Windows, an issue with what you saw is the most useful thing yo
 | `opendive listen` | Say tasks instead of typing them, and talk over them while they run (`--once`, `--no-interrupt`, `--speak`, `--file clip.wav`, `--practice note`) |
 | `opendive demo [scenario]` | Watch your model do one practice task (`note`, `settings`, `export`, `search`, `form`, `tabs` or `look`) on a practice desktop; `--again` repeats it from memory |
 | `opendive forget` | Forget how earlier requests were carried out |
+| `opendive apps` | The mini apps: `new "…"` has one written, `open NAME`, `show NAME`, `change NAME "…"`, `sound NAME clip.mp3`, `allow NAME computer`, `remove NAME`, `stop` ends the background page server |
 | `opendive bench` | Time your model on the practice tasks |
 | `opendive key set\|rm\|list` | Manage saved keys |
 | `opendive config [--init]` | Show the settings, or write the settings file |

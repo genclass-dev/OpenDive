@@ -1,0 +1,22 @@
+[package]
+name = "opendive-apps"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "OpenDive mini apps: small programs the agent writes once, kept on disk and served to a browser page from this computer"
+
+[dependencies]
+opendive-core.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+async-trait.workspace = true
+parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# The operating system's random numbers, for the key a page must show. Already in the build.
+getrandom = "0.4"
+# The hash under the page keys (HMAC-SHA-256). The same version as crates/runtime.
+sha2 = "0.11.3"
+# The same version and features as crates/voice, so nothing is built twice.
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "http2", "system-proxy", "multipart", "json"] }

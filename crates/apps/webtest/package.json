@@ -1,0 +1,14 @@
+{
+  "name": "opendive-apps-webtest",
+  "private": true,
+  "type": "module",
+  "description": "Tests for the web side of OpenDive mini apps. Not shipped.",
+  "scripts": {
+    "test": "node --test *.test.mjs",
+    "e2e": "node e2e.mjs",
+    "serve": "node devserver.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.1"
+  }
+}

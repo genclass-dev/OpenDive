@@ -157,7 +157,10 @@ fn stage(mut cfg: Config, args: &ListenArgs, ui: Ui, native_overlay: bool) -> Re
         2
     })?;
     let overlay: Arc<dyn Overlay> = Arc::new(NullOverlay);
-    let runtime = Runtime::with_parts(cfg, Arc::new(platform.clone()), model, overlay.clone());
+    // A practice desktop has no browser: a mini app asked for there is written and kept,
+    // not opened.
+    let runtime = Runtime::with_parts(cfg, Arc::new(platform.clone()), model, overlay.clone())
+        .with_apps(opendive_runtime::apps::Host::Nowhere);
     Ok(Stage {
         runtime,
         overlay,

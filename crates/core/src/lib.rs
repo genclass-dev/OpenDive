@@ -6,6 +6,7 @@
 //! It has no OS dependencies: backends implement `platform::Platform`.
 
 pub mod action;
+pub mod apps;
 pub mod clock;
 pub mod encode;
 pub mod engine;

@@ -4,6 +4,7 @@
 // (`run`, the prompt, `demo`, `bench`) and `config` stop when the settings file cannot be
 // read, instead of going on with the defaults.
 
+mod apps_cmd;
 mod bench_cmd;
 mod listen;
 mod misc;
@@ -165,6 +166,11 @@ enum Cmd {
     },
     /// Forget how earlier requests were carried out
     Forget,
+    /// Mini apps: small programs the agent writes that keep running (camera, microphone, timers)
+    Apps {
+        #[command(subcommand)]
+        cmd: Option<AppsSub>,
+    },
     /// Save, remove or list API keys
     Key {
         #[command(subcommand)]
@@ -184,6 +190,58 @@ enum Cmd {
         #[arg(long)]
         check: bool,
     },
+}
+
+#[derive(Subcommand)]
+enum AppsSub {
+    /// List the mini apps
+    List,
+    /// Have one written: opendive apps new "say do your work when I look away"
+    New {
+        /// What it should do, in plain words
+        #[arg(required = true)]
+        request: Vec<String>,
+        /// Write it, but do not open its page
+        #[arg(long)]
+        no_open: bool,
+    },
+    /// Open one in the browser
+    Open { name: String },
+    /// Print the program
+    Show { name: String },
+    /// Have one rewritten: opendive apps change focus-guard "wait three seconds first"
+    Change {
+        name: String,
+        /// What should be different
+        #[arg(required = true)]
+        change: Vec<String>,
+    },
+    /// Give one a sound file to play: opendive apps sound focus-guard clip.mp3
+    Sound { name: String, file: PathBuf },
+    /// Let one act on this computer (or take that back with --off)
+    Allow {
+        name: String,
+        /// What to allow
+        #[arg(default_value = "computer")]
+        what: String,
+        /// Take it back
+        #[arg(long)]
+        off: bool,
+    },
+    /// Remove one
+    #[command(alias = "rm")]
+    Remove { name: String },
+    /// Serve the pages in this terminal (normally started in the background when needed)
+    Serve {
+        /// Port to listen on (0: 47800 or the next free one)
+        #[arg(long, default_value_t = 0)]
+        port: u16,
+        /// End after this many minutes without a sign of life from any page
+        #[arg(long, hide = true)]
+        idle_exit: Option<u64>,
+    },
+    /// Stop the background server
+    Stop,
 }
 
 #[derive(Subcommand)]
@@ -448,6 +506,28 @@ fn main() {
         )),
         Some(Cmd::Demo { scenario, again }) => block_on(bench_cmd::demo(cfg, scenario, again, ui)),
         Some(Cmd::Forget) => misc::forget_cmd(ui),
+        Some(Cmd::Apps { cmd }) => block_on(apps_cmd::apps_cmd(
+            cfg,
+            match cmd.unwrap_or(AppsSub::List) {
+                AppsSub::List => apps_cmd::AppsCmd::List,
+                AppsSub::New { request, no_open } => apps_cmd::AppsCmd::New {
+                    request: request.join(" "),
+                    no_open,
+                },
+                AppsSub::Open { name } => apps_cmd::AppsCmd::Open { name },
+                AppsSub::Show { name } => apps_cmd::AppsCmd::Show { name },
+                AppsSub::Change { name, change } => apps_cmd::AppsCmd::Change {
+                    name,
+                    change: change.join(" "),
+                },
+                AppsSub::Sound { name, file } => apps_cmd::AppsCmd::Sound { name, file },
+                AppsSub::Allow { name, what, off } => apps_cmd::AppsCmd::Allow { name, what, off },
+                AppsSub::Remove { name } => apps_cmd::AppsCmd::Remove { name },
+                AppsSub::Serve { port, idle_exit } => apps_cmd::AppsCmd::Serve { port, idle_exit },
+                AppsSub::Stop => apps_cmd::AppsCmd::Stop,
+            },
+            ui,
+        )),
         Some(Cmd::Key { cmd }) => misc::key_cmd(
             match cmd {
                 KeySub::Set { service } => misc::KeyCmd::Set(service),

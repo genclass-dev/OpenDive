@@ -2697,6 +2697,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "opendive-apps"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "getrandom 0.4.4",
+ "opendive-core",
+ "parking_lot",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "opendive-bench"
 version = "0.1.0"
 dependencies = [
@@ -2709,7 +2725,9 @@ dependencies = [
 name = "opendive-cli"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "clap",
+ "opendive-apps",
  "opendive-bench",
  "opendive-core",
  "opendive-model",
@@ -2789,7 +2807,9 @@ dependencies = [
 name = "opendive-runtime"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "flate2",
+ "opendive-apps",
  "opendive-core",
  "opendive-mac",
  "opendive-model",
