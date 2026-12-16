@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "help-skydive--find-skydive-in-the-mac-app--38c272970d",
+  "title": "Overview / Find Skydive in the Mac app",
+  "date": null,
+  "detected_at": "2026-12-16T02:24:52Z",
+  "change": "updated",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "An existing section in the Help Center article on using Skydive changed: 8 sentences are new or reworded. It mentions skydive 7 times. It appears to be about voice input, typed input, stopping or steering a running task, pointer and keyboard actions, macOS and availability or plans. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "Before you start Skydive shares your included usage with ChatGPT Work and Codex. Background listening counts even when you're not speaking. If you run out of included usage, your task can keep running and use available credits. To stop Skydive from listening, expand the...",
+  "topics": [
+    "voice input",
+    "typed input",
+    "stopping or steering a running task",
+    "pointer and keyboard actions",
+    "macOS",
+    "availability or plans"
+  ],
+  "content_hash": "216b9b677c8445a8"
+}

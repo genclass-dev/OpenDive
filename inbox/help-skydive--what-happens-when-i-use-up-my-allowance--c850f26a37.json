@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "help-skydive--what-happens-when-i-use-up-my-allowance--c850f26a37",
+  "title": "Usage limits / What happens when I use up my allowance?",
+  "date": null,
+  "detected_at": "2026-12-16T02:24:52Z",
+  "change": "updated",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "An existing section in the Help Center article on using Skydive changed: 9 sentences are new or reworded. It mentions skydive 5 times. It appears to be about settings, speed, permissions and availability or plans. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "Skydive charges by the second when you use credits. At Default speed, you use 50 credits per minute. For example, 5 minutes of paid usage costs 250 credits at Default or 2,500 credits at Fastest (Pro 500 only). With a Premium seat, you can use workspace credits if they're...",
+  "topics": [
+    "settings",
+    "speed",
+    "permissions",
+    "availability or plans"
+  ],
+  "content_hash": "612ff6a6086707aa"
+}

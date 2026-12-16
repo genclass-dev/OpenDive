@@ -56,14 +56,14 @@
       "lastModified": "Wed, 16 Dec 2026 00:04:21 GMT"
     },
     "changelog-rss": {
-      "etag": "W/\"9c35dcea833e9229add43794e22cc0df\"",
+      "etag": "W/\"da17a8857b6e9f40bef7b2c62009c90a\"",
       "items": {
         "https://developers.openai.com/codex/changelog/#codex-2026-12-14-skydive": {
           "h": "0e3b128e9e7a2f5c",
           "s": "198b6d06 3dd78b6a"
         }
       },
-      "lastModified": "Wed, 16 Dec 2026 00:07:47 GMT"
+      "lastModified": "Wed, 16 Dec 2026 02:01:28 GMT"
     },
     "community-tag": {
       "items": {
@@ -119,8 +119,8 @@
           "s": "12f67f85 20a785e3 42f651ce 47bd82a7 6c6ffc69 f31db067 fd3582e3"
         },
         "overview/find-skydive-in-the-mac-app": {
-          "h": "1fdaf84d9d6f03c3",
-          "s": "006abbf9 44751e23 47bd82a7 50e5a4f5 6cefecba 74ea4a5b 8f107dbb ed479c69"
+          "h": "216b9b677c8445a8",
+          "s": "006abbf9 44751e23 47bd82a7 50e5a4f5 574135bb 5cbe8181 665ce367 6cefecba 74e492d5 74ea4a5b 7ce40b83 8f107dbb 922e22cc 947ccc0e d5d3a7a3 ed479c69"
         },
         "set-up-skydive": {
           "h": "abb77d7320a9e2a8",
@@ -139,8 +139,8 @@
           "s": "0b1fa766 363817e7 4d959c1a 84126e02 8b9ab567 eba9b5b1"
         },
         "usage-limits/what-happens-when-i-use-up-my-allowance": {
-          "h": "f16c26e43a107d42",
-          "s": "07674d0c 077a8dfb 19b2c5b6 1b4a1f96 2eea71c8 3c194e97 61f10a9f 8b9ab567 90f1baec 93415c05 b42163a8 c227a631 e2ea16e8 f99c6763 febfb68d"
+          "h": "612ff6a6086707aa",
+          "s": "07674d0c 077a8dfb 1588c0d2 19b2c5b6 1b4a1f96 2eea71c8 3c194e97 4377fe51 44480ac4 61f10a9f 63a22e09 7dd99878 8a0b77a1 8b9ab567 90f1baec 93415c05 ac8ddae8 b1d52ddf b42163a8 c227a631 ec03c1f2 f99c6763 febfb68d"
         },
         "usage-limits/what-notices-will-i-see": {
           "h": "2d280341a7bd4cf9",
