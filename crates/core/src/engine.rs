@@ -28,6 +28,7 @@ use crate::prompt;
 use crate::resolve::{self, Resolved};
 use crate::safety::{self, GateConfig, Verdict};
 use crate::sight;
+use crate::spoken;
 use crate::types::{
     Element, Flags, Input, Key, Mods, MouseButton, Point, Rect, Role, ScreenChange, ShotOpts,
     Snapshot, SnapshotOpts, UserEvent, UserEventKind,
@@ -350,6 +351,8 @@ struct Inner {
     recent: Mutex<VecDeque<Past>>,
     /// True while a session waits for a yes or no.
     reviewing: AtomicBool,
+    /// The session is waiting for the user's answer to a question of its own.
+    asking: AtomicBool,
     /// Where what worked before is kept, when this engine remembers.
     habits: Mutex<Option<Arc<dyn HabitStore>>>,
 }
@@ -480,6 +483,7 @@ impl Engine {
                 control: Mutex::new(None),
                 recent: Mutex::new(VecDeque::new()),
                 reviewing: AtomicBool::new(false),
+                asking: AtomicBool::new(false),
                 habits: Mutex::new(None),
             }),
         }
@@ -564,7 +568,15 @@ impl Engine {
             self.stop();
             return Heard::Stopped;
         }
-        if self.inner.reviewing.load(Ordering::SeqCst) {
+        // A thinking sound is never an answer; a false start ("okay, just") or what noise is
+        // transcribed as ("thank you") is one only when a question is waiting for a yes.
+        let reviewing = self.inner.reviewing.load(Ordering::SeqCst);
+        let asking = self.inner.asking.load(Ordering::SeqCst);
+        if spoken::only_sounds(text) || (!reviewing && !asking && spoken::not_a_request(text)) {
+            self.resume();
+            return Heard::Nothing;
+        }
+        if reviewing {
             if YES_WORDS.contains(&words.as_str()) {
                 // Resume before the yes: an approved action that finds the session paused
                 // is dropped.
@@ -1747,6 +1759,9 @@ impl Session {
                         } else {
                             format!("ok {text}: {}", r.detail)
                         }
+                    } else if matches!(r.stop, Stop::Yielded) {
+                        // Not a failure: the step made way for the user.
+                        format!("skip {text}: {}", r.detail)
                     } else {
                         format!("fail {text}: {}", r.detail)
                     };
@@ -1933,6 +1948,24 @@ impl Session {
 
     // ---- control ----------------------------------------------------------------------------
 
+    /// Do nothing until a pause is lifted. Words that arrive meanwhile wait in `pending_user`.
+    async fn wait_out_pause(&mut self) {
+        if !self.paused {
+            return;
+        }
+        self.phase(Phase::Paused);
+        while self.paused && !self.cancel.is_cancelled() {
+            tokio::select! {
+                _ = self.cancel.cancelled() => {}
+                c = self.inbox.recv(), if self.inbox_open => match c {
+                    Some(c) => self.on_ctl(c),
+                    None => { self.inbox_open = false; self.paused = false; }
+                }
+            }
+        }
+        self.stale = true;
+    }
+
     /// Before touching the computer: honour pause, and yield to the user if they are active.
     /// Returns a result when the action must not run.
     async fn yield_to_user(&mut self) -> Option<Exec> {
@@ -1940,17 +1973,9 @@ impl Session {
             self.on_ctl(c);
         }
         if self.paused {
-            self.phase(Phase::Paused);
-            while self.paused && !self.cancel.is_cancelled() {
-                tokio::select! {
-                    _ = self.cancel.cancelled() => {}
-                    c = self.inbox.recv(), if self.inbox_open => match c {
-                        Some(c) => self.on_ctl(c),
-                        None => { self.inbox_open = false; self.paused = false; }
-                    }
-                }
-            }
-            self.stale = true;
+            // If the pause brings no words (a cough, a noise, a thought that went nowhere),
+            // the step it held runs as planned.
+            self.wait_out_pause().await;
             if self.cancel.is_cancelled() {
                 return Some(Exec {
                     ok: false,
@@ -1958,17 +1983,12 @@ impl Session {
                     stop: Stop::Stopped,
                 });
             }
-            return Some(Exec {
-                ok: false,
-                detail: "paused by the user; the screen may have changed".into(),
-                stop: Stop::Yielded,
-            });
         }
         if !self.pending_user.is_empty() {
             // The user said something: what was planned before they spoke does not run.
             return Some(Exec {
                 ok: false,
-                detail: "not run: the user said something new".into(),
+                detail: "the user spoke first".into(),
                 stop: Stop::Yielded,
             });
         }
@@ -1995,7 +2015,7 @@ impl Session {
             self.stale = true;
             return Some(Exec {
                 ok: false,
-                detail: "the user took control for a moment; the screen may have changed".into(),
+                detail: "the user used the mouse or keyboard; the screen may have changed".into(),
                 stop: Stop::Yielded,
             });
         }
@@ -2172,7 +2192,7 @@ impl Session {
                 Exec::ok()
             }
             Action::WaitFor { text, timeout_ms } => {
-                let deadline = now_ms() + *timeout_ms as u64;
+                let mut deadline = now_ms() + *timeout_ms as u64;
                 loop {
                     self.freshen(true).await;
                     if resolve::text_on_screen(&self.snap, text) {
@@ -2185,12 +2205,16 @@ impl Session {
                     while let Ok(c) = self.inbox.try_recv() {
                         self.on_ctl(c);
                     }
-                    if self.paused || !self.pending_user.is_empty() {
+                    if self.paused {
+                        // A voice was heard: the wait goes on once it is known to be nothing.
+                        let held = now_ms();
+                        self.wait_out_pause().await;
+                        deadline += now_ms().saturating_sub(held);
+                    }
+                    if !self.pending_user.is_empty() {
                         return Exec {
                             ok: false,
-                            detail: format!(
-                                "stopped waiting for \"{text}\": the user said something new"
-                            ),
+                            detail: "the user spoke first".into(),
                             stop: Stop::Yielded,
                         };
                     }
@@ -2206,6 +2230,7 @@ impl Session {
                     text: question.clone(),
                 });
                 self.phase(Phase::Asking);
+                self.inner.asking.store(true, Ordering::SeqCst);
                 while self.pending_user.is_empty() && !self.cancel.is_cancelled() {
                     tokio::select! {
                         _ = self.cancel.cancelled() => {}
@@ -2215,6 +2240,7 @@ impl Session {
                         }
                     }
                 }
+                self.inner.asking.store(false, Ordering::SeqCst);
                 if self.cancel.is_cancelled() || self.pending_user.is_empty() {
                     return Exec {
                         ok: false,

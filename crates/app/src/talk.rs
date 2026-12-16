@@ -107,7 +107,7 @@ fn recogniser_of(cfg: &Config) -> Result<Recogniser, String> {
         model: target.model,
         streaming: cfg.voice.streaming,
         double_check: cfg.voice.double_check,
-        language: String::new(),
+        language: opendive_runtime::voice::language(cfg),
     })
 }
 

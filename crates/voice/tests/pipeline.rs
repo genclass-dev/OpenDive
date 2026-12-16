@@ -437,9 +437,10 @@ async fn a_voice_stops_the_task_acting_and_a_spoken_stop_ends_it() {
     let session = engine.start("press it three times");
     clicked(&platform, 1).await;
 
-    // No talk key: the task is paused when the voice is heard, not before.
+    // No talk key: the task is paused when a word is recognised, not before.
     let turn = Turn::begin(&engine, &stt, TurnOpts::hands_free(), None);
     turn.push(&speech(200));
+    stt.hears(SttEvent::Partial("St".into()));
     // Long enough for the wait to end and the next click to be due.
     tokio::time::sleep(Duration::from_millis(600)).await;
     assert_eq!(
@@ -464,18 +465,110 @@ async fn a_sound_that_was_not_words_lets_the_task_carry_on() {
     let session = engine.start("press it three times");
     clicked(&platform, 1).await;
 
+    // A sound that keeps going (music, a long cough): the task waits to hear what it is.
     let turn = Turn::begin(&engine, &stt, TurnOpts::hands_free(), None);
-    turn.push(&speech(200));
+    turn.push(&speech(600));
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert_eq!(clicks(&platform), 1);
-    // A cough: the recogniser finds no words in it.
+    // The recogniser finds no words in it.
     stt.hears(SttEvent::Final(String::new()));
     let result = turn.result().await;
     assert!(!result.said && result.heard.is_none());
 
-    // The task was let go: it reads the screen again and finishes.
+    // The task was let go, and the steps it held ran: nothing was lost and the model was
+    // not asked about it.
+    assert_eq!(session.await.unwrap().status, Status::Done);
+    assert_eq!(clicks(&platform), 3);
+    assert_eq!(model.requests().len(), 2);
+    assert!(!model.requests()[1]
+        .messages
+        .last()
+        .unwrap()
+        .text()
+        .contains("skip"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_short_sound_does_not_even_pause_the_task() {
+    let (platform, model, engine) = busy();
+    let stt = Stt::default();
+    let session = engine.start("press it three times");
+    clicked(&platform, 1).await;
+
+    // A key press, a door, a cup put down.
+    let turn = Turn::begin(&engine, &stt, TurnOpts::hands_free(), None);
+    turn.push(&speech(150));
+    turn.push(&silence(100));
+    // The task goes on by itself while the turn is still open.
+    clicked(&platform, 3).await;
+    stt.hears(SttEvent::Final(String::new()));
+    let _ = turn.result().await;
     assert_eq!(session.await.unwrap().status, Status::Done);
     assert_eq!(model.requests().len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_false_start_is_not_a_request() {
+    let w = world(&["done \"should never be asked\"\n"]);
+    let turn = Turn::begin(&w.engine, &w.stt, TurnOpts::hands_free(), None);
+    turn.push(&speech(300));
+    w.stt.hears(SttEvent::Partial("Okay, just".into()));
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    // The speaker pauses: nothing is started on these words.
+    turn.push(&silence(400));
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    turn.push(&silence(2_000));
+    w.stt.hears(SttEvent::Final("Okay, just.".into()));
+    let result = turn.result().await;
+    assert!(result.ignored);
+    assert!(result.session.is_none());
+    assert_eq!(result.text, "Okay, just.");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(!w.engine.is_running());
+    assert!(w.model.requests().is_empty(), "no model request was made");
+    assert!(w.platform.inputs().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_request_that_trails_off_is_given_time_to_go_on() {
+    async fn finished_after(words: &str, quiet_ms: u32) -> bool {
+        let w = world(&["done \"ok\"\n"]);
+        let opts = TurnOpts {
+            speculate: false,
+            prepare: false,
+            ..TurnOpts::hands_free()
+        };
+        let turn = Turn::begin(&w.engine, &w.stt, opts, None);
+        turn.push(&speech(300));
+        w.stt.hears(SttEvent::Partial(words.into()));
+        tokio::time::sleep(Duration::from_millis(40)).await;
+        turn.push(&silence(quiet_ms));
+        tokio::time::sleep(Duration::from_millis(40)).await;
+        let finished = w.stt.calls().contains(&"finish");
+        if finished {
+            // An ended request waits only for its words.
+            w.stt.hears(SttEvent::Final(String::new()));
+        } else {
+            turn.cancel();
+        }
+        let _ = turn.result().await;
+        finished
+    }
+    // A finished request ends after the usual silence.
+    assert!(finished_after("Scroll down.", 700).await);
+    assert!(finished_after("Open a new tab", 700).await);
+    // One that trails off does not: the speaker is thinking.
+    for words in [
+        "Quite a bit,",
+        "Search for",
+        "Open Learn, um,",
+        "Okay, just",
+    ] {
+        assert!(!finished_after(words, 700).await, "{words}");
+        assert!(!finished_after(words, 1_400).await, "{words}");
+        // But not for ever.
+        assert!(finished_after(words, 1_800).await, "{words}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -61,6 +61,9 @@ pub struct RealtimeConfig {
     pub language: String,
     /// Words the recogniser should expect (app names, for example). Empty: none.
     pub prompt: String,
+    /// Noise removal before recognition: "far_field" for a laptop's or a room's microphone,
+    /// "near_field" for a headset. Empty: none.
+    pub noise_reduction: String,
 }
 
 impl RealtimeConfig {
@@ -72,6 +75,8 @@ impl RealtimeConfig {
             delay: "minimal".into(),
             language: String::new(),
             prompt: String::new(),
+            // The usual microphone is the computer's own, an arm's length away.
+            noise_reduction: "far_field".into(),
         }
     }
 }
@@ -420,16 +425,20 @@ async fn open(cfg: &RealtimeConfig) -> Result<Ws, String> {
     if !cfg.prompt.is_empty() {
         transcription["prompt"] = json!(cfg.prompt);
     }
+    let mut input = json!({
+        "format": { "type": "audio/pcm", "rate": SAMPLE_RATE },
+        "transcription": transcription,
+        // Segments are closed from this side, on the pauses we hear.
+        "turn_detection": null,
+    });
+    if !cfg.noise_reduction.is_empty() {
+        input["noise_reduction"] = json!({ "type": cfg.noise_reduction });
+    }
     let update = json!({
         "type": "session.update",
         "session": {
             "type": "transcription",
-            "audio": { "input": {
-                "format": { "type": "audio/pcm", "rate": SAMPLE_RATE },
-                "transcription": transcription,
-                // Segments are closed from this side, on the pauses we hear.
-                "turn_detection": null,
-            } },
+            "audio": { "input": input },
         },
     });
 
@@ -868,6 +877,7 @@ mod tests {
             delay: "minimal".into(),
             language: String::new(),
             prompt: String::new(),
+            noise_reduction: String::new(),
         })
     }
 

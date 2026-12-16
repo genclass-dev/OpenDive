@@ -375,12 +375,29 @@ opendive listen --practice note --file request.wav
 You do not have to wait for a task to finish, or tell it every step again. While a task runs,
 `opendive listen` keeps listening, and in the app the talk key works at any time:
 
-- **It stops acting when it hears you.** The moment a voice is heard (or the talk key goes
-  down) the task is paused. Steps it had already planned are dropped, not run.
+- **It stops acting when it hears you.** When a word is recognised or a voice keeps going
+  (or the talk key goes down) the task is paused.
 - **Your words decide what happens next.** "Stop" ends it. "Yes" or "no" answers the question
-  it is waiting on. Anything else is a change of direction: the model re-plans from the screen
-  as it is now, with your new words.
-- **A cough is not an order.** If the recogniser finds no words, the task carries on.
+  it is waiting on. Anything else is a change of direction: the steps it had planned are
+  dropped and the model re-plans from the screen as it is now, with your new words.
+- **A cough is not an order.** A short sound does not even pause it. A longer one that turns
+  out to hold no words, a thinking sound ("hmm") or a start that went nowhere ("okay, just")
+  changes nothing: the step it held runs, and the model is never told.
+
+`opendive listen` is built for talking the way people talk:
+
+- **The microphone opens once** and stays open, so the first word of a request is never lost
+  to it starting up. Until a voice is heard, the audio is checked on your computer and
+  forgotten; nothing is sent.
+- **A sentence that trails off gets time.** "Open Learn, um, for..." is not cut after the
+  usual 0.6 seconds of silence; it waits up to 1.6 seconds for the rest.
+- **It guesses instead of asking.** Spoken words get misheard. It takes the meaning that fits
+  the screen and acts; it asks only for a fact that only you have.
+- **It answers aloud**, with the system voice, so you need not watch the terminal. While it
+  speaks the microphone hears nothing (it would answer itself). `--quiet` or
+  `speak = false` under `[voice]` turns the voice off.
+- **It expects your language**: the one your computer is set to, or `language = "fr"` under
+  `[voice]`; `language = "detect"` lets the recogniser guess.
 
 Measured the same way as above: a task was started by voice and "Actually, make the city
 Paris." was played over it as its first action began. In 6 of 6 runs the task changed
@@ -427,9 +444,10 @@ display that window is on go to the model service you chose, with your own key
 transcription service: the one set under Settings, else your model service if it can
 transcribe, else OpenAI or Groq, whichever has a key. So with a model on your own machine a
 typed task never leaves it, and a spoken one stays only if the transcription service is on
-your machine too. While a task runs with the microphone open, sound is checked for a voice on
-your computer, and goes to the transcription service only from the moment a voice is heard
-until its words are final. The update check fetches this project's release list from GitHub (the
+your machine too. With `opendive listen` the microphone is open the whole time: sound is
+checked for a voice on your computer, and goes to the transcription service only from the
+moment a voice is heard until its words are final. Answers are spoken by your computer's own
+voice; nothing is sent for that. The update check fetches this project's release list from GitHub (the
 request says which OpenDive version is asking and nothing more); `auto_update = false` turns
 it off. Nothing goes anywhere else.
 
@@ -466,7 +484,7 @@ If you try it on Windows, an issue with what you saw is the most useful thing yo
 | `opendive run "…"` | Do one task |
 | `opendive doctor` | Check permissions, screen reading speed and the model connection |
 | `opendive state` | Print what the model would read about the screen right now |
-| `opendive listen` | Say tasks instead of typing them, and talk over them while they run (`--once`, `--no-interrupt`, `--file clip.wav`, `--practice note`) |
+| `opendive listen` | Say tasks instead of typing them, and talk over them while they run (`--once`, `--no-interrupt`, `--quiet`, `--file clip.wav`, `--practice note`) |
 | `opendive demo [scenario]` | Watch your model do one practice task (`note`, `settings`, `export`, `search`, `form`, `tabs` or `look`) on a practice desktop; `--again` repeats it from memory |
 | `opendive forget` | Forget how earlier requests were carried out |
 | `opendive bench` | Time your model on the practice tasks |

@@ -19,6 +19,7 @@ pub mod mic;
 pub mod pipeline;
 pub mod realtime;
 pub mod setup;
+pub mod speak;
 pub mod spec;
 pub mod stt;
 pub mod vad;

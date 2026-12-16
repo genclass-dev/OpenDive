@@ -2,31 +2,36 @@
 // Role: opens the microphone (or plays a recording), feeds the speech pipeline of
 // opendive-voice, prints the words as they are recognised, and follows the session the
 // pipeline starts exactly as `opendive run` follows a typed one.
-// While a task runs the microphone stays open, so the user can talk over it: a voice pauses
-// the task at once, and the words, once confirmed, stop it, answer its question or change its
-// direction. Sound goes to the transcription service only from the moment a voice is heard
-// until the words are final; silence while a task works is checked on this computer alone.
+// The microphone is opened once and stays open, so no first word is lost to it starting up.
+// Sound goes to the transcription service only from the moment a voice is heard until the
+// words are final; everything else is checked on this computer alone and forgotten.
+// While a task runs the user can talk over it: a voice that keeps going (or a recognised
+// word) pauses the task, and the words, once confirmed, stop it, answer its question or
+// change its direction. A sound that turns out to be nothing changes nothing.
+// The agent's words are spoken aloud; while they are, the microphone hears nothing, so the
+// computer does not answer itself.
 // Invariants: nothing acts before the recogniser's final text; with --practice nothing on
 // this computer is touched; the API key goes only to the transcription service the settings
-// name; with --no-interrupt the microphone is closed while a task runs.
+// name; with --no-interrupt nothing the microphone hears while a task runs is used.
 
 use std::collections::VecDeque;
 use std::future::Future;
 use std::io::{IsTerminal, Write};
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use opendive_bench::scenarios;
 use opendive_core::clock::now_ms;
-use opendive_core::engine::{EngineEvent, Heard, Outcome, Status, Vision};
+use opendive_core::engine::{EngineEvent, Heard, Outcome, Status, Vision, Who};
 use opendive_core::fake::FakePlatform;
 use opendive_core::overlay::{NullOverlay, Overlay, OverlayCmd, Phase};
 use opendive_model::Service;
 use opendive_runtime::{build_model, Config, Runtime};
 use opendive_voice::mic::Mic;
 use opendive_voice::setup::Recogniser;
+use opendive_voice::speak::Speaker;
 use opendive_voice::vad::Vad;
 use opendive_voice::{
     AudioSink, Ending, Transcriber, Turn, TurnOpts, TurnResult, TurnTiming, VoiceEvent, SAMPLE_RATE,
@@ -49,6 +54,11 @@ pub struct ListenArgs {
     pub then: Option<PathBuf>,
     /// How long after the task's first action the second recording starts.
     pub then_after_ms: u64,
+    /// Play the recording through the path a microphone takes (waiting for a voice, ending
+    /// on silence) instead of handing it over whole.
+    pub as_mic: bool,
+    /// Do not speak the agent's words aloud.
+    pub quiet: bool,
 }
 
 /// Listen for spoken requests and exit the process.
@@ -107,7 +117,7 @@ pub fn recogniser(cfg: &Config) -> Result<Recogniser, String> {
         model: target.model,
         streaming: cfg.voice.streaming,
         double_check: cfg.voice.double_check,
-        language: String::new(),
+        language: opendive_runtime::voice::language(cfg),
     })
 }
 
@@ -155,6 +165,70 @@ fn stage(mut cfg: Config, args: &ListenArgs, ui: Ui, native_overlay: bool) -> Re
     })
 }
 
+/// What the microphone hears, for as long as the program runs.
+struct Hearing {
+    audio: mpsc::UnboundedReceiver<Vec<i16>>,
+    /// Another way in for audio: a recording that stands in for the user.
+    tx: mpsc::UnboundedSender<Vec<i16>>,
+    /// Decides, on this computer, whether there is a voice in it.
+    gate: Gate,
+    /// Set while a task runs with --no-interrupt: what is heard then is thrown away.
+    closed: Arc<AtomicBool>,
+    /// Audio comes from a microphone or from a recording played as one.
+    live: bool,
+    /// With a recording played as a microphone: how long to wait for a voice in it.
+    patience_ms: Option<u64>,
+    _mic: Option<Mic>,
+}
+
+/// Audio kept from just before a voice is noticed, so the first word is not clipped.
+const LEAD_SAMPLES: usize = SAMPLE_RATE as usize * 4 / 10;
+
+/// Listens for a voice without sending anything anywhere. It hears the room for the whole
+/// session, so it knows how loud the room is and does not take that for a voice.
+struct Gate {
+    vad: Vad,
+    lead: VecDeque<Vec<i16>>,
+    len: usize,
+}
+
+impl Gate {
+    fn new() -> Self {
+        Self {
+            vad: Vad::new(),
+            lead: VecDeque::new(),
+            len: 0,
+        }
+    }
+
+    /// Take a piece of audio. When a voice is in it, returns that piece with the moment
+    /// before it.
+    fn push(&mut self, a: Vec<i16>) -> Option<Vec<Vec<i16>>> {
+        let voiced = self.vad.push(&a);
+        self.len += a.len();
+        self.lead.push_back(a);
+        while self.len > LEAD_SAMPLES && self.lead.len() > 1 {
+            self.len -= self.lead.pop_front().map(|a| a.len()).unwrap_or(0);
+        }
+        if !voiced {
+            return None;
+        }
+        self.len = 0;
+        Some(self.lead.drain(..).collect())
+    }
+
+    /// The words are known: listen for the next voice, in the same room.
+    fn rearm(&mut self) {
+        self.vad.rewind();
+        self.lead.clear();
+        self.len = 0;
+    }
+
+    fn noise_db(&self) -> f32 {
+        self.vad.noise_db()
+    }
+}
+
 async fn session(cfg: Config, args: ListenArgs, ui: Ui, native_overlay: bool) -> i32 {
     let recogniser = match recogniser(&cfg) {
         Ok(r) => r,
@@ -164,6 +238,8 @@ async fn session(cfg: Config, args: ListenArgs, ui: Ui, native_overlay: bool) ->
         }
     };
     let early = cfg.voice.early_start;
+    // A recording is for tests and measurements: those stay silent.
+    let speak = cfg.voice.speak && !args.quiet && !ui.json && args.file.is_none();
     let stage = match stage(cfg, &args, ui, native_overlay) {
         Ok(stage) => stage,
         Err(code) => return code,
@@ -189,6 +265,93 @@ async fn session(cfg: Config, args: ListenArgs, ui: Ui, native_overlay: bool) ->
     stage.runtime.engine.warm();
     stt.warm().await;
 
+    // The agent's words, aloud.
+    let speaker = Arc::new(Speaker::default());
+    let voice = speak.then(|| {
+        let speaker = speaker.clone();
+        let mut events = stage.runtime.engine.subscribe();
+        tokio::spawn(async move {
+            loop {
+                match events.recv().await {
+                    Ok(EngineEvent::Say {
+                        who: Who::Agent,
+                        text,
+                    }) => speaker.say(&text),
+                    Ok(_) | Err(RecvError::Lagged(_)) => {}
+                    Err(RecvError::Closed) => break,
+                }
+            }
+        })
+    });
+
+    // One microphone for every request: opening it takes a moment, and whatever is said in
+    // that moment would be lost.
+    let (tx, audio) = mpsc::unbounded_channel::<Vec<i16>>();
+    let closed = Arc::new(AtomicBool::new(false));
+    let mut mic = None;
+    let mut patience_ms = None;
+    let mut playing = None;
+    match &args.file {
+        None => {
+            let (into, shut, own_voice) = (tx.clone(), closed.clone(), speaker.ears());
+            match Mic::open(move |a| {
+                // Not while the computer itself is talking: it would answer itself.
+                if !shut.load(Ordering::Relaxed) && !own_voice.now() {
+                    let _ = into.send(a.to_vec());
+                }
+            }) {
+                Ok(m) => mic = Some(m),
+                Err(e) => {
+                    eprintln!("{} {e}", ui.bad());
+                    return 2;
+                }
+            }
+        }
+        Some(path) if args.as_mic => {
+            let samples = match opendive_voice::audio::read_file(path) {
+                Ok(samples) => samples,
+                Err(e) => {
+                    eprintln!("{} {e}", ui.bad());
+                    return 2;
+                }
+            };
+            patience_ms = Some(samples.len() as u64 * 1000 / SAMPLE_RATE as u64 + 2_000);
+            let into = tx.clone();
+            playing = Some(tokio::spawn(async move {
+                // A moment of room first, as a microphone would give.
+                opendive_voice::mic::play(&vec![0i16; SAMPLE_RATE as usize / 2], 0, |a| {
+                    let _ = into.send(a.to_vec());
+                })
+                .await;
+                opendive_voice::mic::play(&samples, 4_000, |a| {
+                    let _ = into.send(a.to_vec());
+                })
+                .await;
+            }));
+        }
+        Some(_) => {}
+    }
+    if !ui.json {
+        match (&mic, &args.file) {
+            (Some(m), _) => println!(
+                "{} Listening on {}. Say what you want done. Ctrl-C to quit.",
+                ui.accent("●"),
+                m.device
+            ),
+            (None, Some(path)) => println!("{} Playing {}", ui.accent("●"), path.display()),
+            _ => {}
+        }
+    }
+    let mut hearing = Hearing {
+        audio,
+        tx,
+        gate: Gate::new(),
+        closed,
+        live: mic.is_some() || args.as_mic,
+        patience_ms,
+        _mic: mic,
+    };
+
     let mut lines = crate::run::stdin_lines();
     let mut lines_open = true;
     let repeat = !args.once && args.file.is_none() && stage.practice.is_none();
@@ -200,6 +363,9 @@ async fn session(cfg: Config, args: ListenArgs, ui: Ui, native_overlay: bool) ->
             &args,
             early,
             ui,
+            &mut hearing,
+            &speaker,
+            speak,
             &mut lines,
             &mut lines_open,
         )
@@ -207,6 +373,17 @@ async fn session(cfg: Config, args: ListenArgs, ui: Ui, native_overlay: bool) ->
         if !repeat || code == 130 || code == 2 {
             break;
         }
+    }
+    if let Some(playing) = playing {
+        playing.abort();
+    }
+    if let Some(voice) = voice {
+        // Let it finish its sentence.
+        let until = now_ms() + 6_000;
+        while speaker.audible() && now_ms() < until {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        voice.abort();
     }
     stage.overlay.send(OverlayCmd::Hide);
     tokio::time::sleep(std::time::Duration::from_millis(120)).await;
@@ -359,9 +536,6 @@ impl Cut {
     }
 }
 
-/// Audio kept from just before a voice is noticed, so the first word is not clipped.
-const LEAD_SAMPLES: usize = SAMPLE_RATE as usize * 4 / 10;
-
 /// Follows a running task with the microphone open.
 struct Ear<'a> {
     stage: &'a Stage,
@@ -379,7 +553,7 @@ impl Ear<'_> {
         mut handle: tokio::task::JoinHandle<Outcome>,
         lines: &mut mpsc::UnboundedReceiver<String>,
         lines_open: &mut bool,
-        audio: &mut mpsc::UnboundedReceiver<Vec<i16>>,
+        hearing: &mut Hearing,
         cuts: &mut Vec<Cut>,
     ) -> Outcome {
         let engine = &self.stage.runtime.engine;
@@ -390,10 +564,6 @@ impl Ear<'_> {
         let mut ended = false;
         let mut audio_open = true;
 
-        // Listening for a voice, on this computer only.
-        let mut gate = Vad::new();
-        let mut lead: VecDeque<Vec<i16>> = VecDeque::new();
-        let mut lead_len = 0usize;
         // A voice was heard: its words are being recognised.
         let mut sink: Option<AudioSink> = None;
         let mut turn: Option<Pin<Box<dyn Future<Output = TurnResult> + Send>>> = None;
@@ -425,40 +595,41 @@ impl Ear<'_> {
                                 }
                             }
                         }
+                        // The words heard so far share the line the event is printed on.
+                        if turn.is_some() {
+                            clear_heard(ui, self.live);
+                        }
                         reviewing = ui.event(&ev, reviewing);
                     }
                     Err(RecvError::Lagged(_)) => {}
                     Err(RecvError::Closed) => ended = true,
                 },
-                a = audio.recv(), if audio_open => match a {
+                a = hearing.audio.recv(), if audio_open => match a {
                     None => audio_open = false,
                     Some(a) => match &sink {
                         Some(sink) => sink.push(&a),
-                        None if ended => {}
+                        // Kept for the request that may follow the task.
+                        None if ended => {
+                            hearing.gate.push(a);
+                        }
                         None => {
-                            let voiced = gate.push(&a);
-                            lead_len += a.len();
-                            lead.push_back(a);
-                            while lead_len > LEAD_SAMPLES && lead.len() > 1 {
-                                lead_len -= lead.pop_front().map(|a| a.len()).unwrap_or(0);
-                            }
-                            if voiced {
-                                // Somebody is talking: hear them out. The pipeline pauses
-                                // the task as soon as it hears the voice in what it is given.
+                            if let Some(lead) = hearing.gate.push(a) {
+                                // Somebody may be talking: hear them out. The task makes
+                                // way once the voice keeps going or a word is recognised.
                                 let (tx, rx) = mpsc::unbounded_channel();
                                 let opts = TurnOpts {
                                     speculate: false,
                                     prepare: false,
                                     no_speech_ms: 2_000,
                                     max_ms: 30_000,
+                                    noise_db: Some(hearing.gate.noise_db()),
                                     ..TurnOpts::hands_free()
                                 };
                                 let t = Turn::begin(engine, self.stt, opts, Some(tx));
                                 let s = t.sink();
-                                for a in lead.drain(..) {
-                                    s.push(&a);
+                                for a in &lead {
+                                    s.push(a);
                                 }
-                                lead_len = 0;
                                 began_ms = now_ms();
                                 steps_meanwhile = 0;
                                 sink = Some(s);
@@ -478,7 +649,7 @@ impl Ear<'_> {
                     turn = None;
                     sink = None;
                     heard = None;
-                    gate = Vad::new();
+                    hearing.gate.rearm();
                     clear_heard(ui, self.live);
                     if let Some(error) = &r.error {
                         eprintln!("{} {error}", ui.bad());
@@ -491,7 +662,7 @@ impl Ear<'_> {
                         if !ui.json {
                             println!("{} {}", ui.accent("›"), text);
                         }
-                    } else if !text.is_empty() && r.said {
+                    } else if !text.is_empty() && r.said && r.heard != Some(Heard::Nothing) {
                         if !ui.json {
                             let mark = if r.heard == Some(Heard::Stopped) { "■" } else { "›" };
                             println!("{} {}", ui.accent(mark), text);
@@ -554,82 +725,98 @@ impl Ear<'_> {
 }
 
 /// Hear one request and carry it out. Returns the exit code it would end the process with.
+#[allow(clippy::too_many_arguments)]
 async fn one(
     stage: &Stage,
     stt: &dyn Transcriber,
     args: &ListenArgs,
     early: bool,
     ui: Ui,
+    hearing: &mut Hearing,
+    speaker: &Speaker,
+    speak: bool,
     lines: &mut mpsc::UnboundedReceiver<String>,
     lines_open: &mut bool,
 ) -> i32 {
     let runtime = &stage.runtime;
     let live = std::io::stdout().is_terminal();
+    if !runtime.engine.is_running() {
+        stage.overlay.send(OverlayCmd::Phase(Phase::Listening));
+    }
+
+    // From a microphone: nothing is sent anywhere until there is a voice.
+    let mut lead = Vec::new();
+    if hearing.live {
+        let patience = hearing.patience_ms.map(|ms| now_ms() + ms);
+        loop {
+            let wait = async {
+                match patience {
+                    Some(at) => {
+                        let left = at.saturating_sub(now_ms());
+                        tokio::time::sleep(std::time::Duration::from_millis(left)).await
+                    }
+                    None => std::future::pending().await,
+                }
+            };
+            tokio::select! {
+                a = hearing.audio.recv() => match a {
+                    Some(a) => {
+                        if let Some(heard) = hearing.gate.push(a) {
+                            lead = heard;
+                            break;
+                        }
+                    }
+                    None => return 1,
+                },
+                _ = wait => {
+                    if !ui.json {
+                        println!("{}", ui.dim("Heard nothing."));
+                    }
+                    return 1;
+                }
+                _ = tokio::signal::ctrl_c() => return 130,
+            }
+        }
+    }
+
     let events = runtime.engine.subscribe();
     let (first_action, clock) = first_action_clock(runtime);
-
     let (tx, mut heard) = mpsc::unbounded_channel();
-    let mut opts = if args.file.is_some() {
-        TurnOpts::default()
+    let mut opts = if hearing.live {
+        TurnOpts {
+            // There is a voice already; if no words come of it, it was a noise.
+            no_speech_ms: 2_000,
+            noise_db: Some(hearing.gate.noise_db()),
+            ..TurnOpts::hands_free()
+        }
     } else {
-        TurnOpts::hands_free()
+        TurnOpts::default()
     };
     opts.speculate = early;
     let turn = Turn::begin(&runtime.engine, stt, opts, Some(tx));
     let sink = turn.sink();
-    // The microphone's audio comes through here, so it can go to the request first and to
-    // the open ear afterwards.
-    let (audio_tx, mut audio) = mpsc::unbounded_channel::<Vec<i16>>();
+    for a in &lead {
+        sink.push(a);
+    }
 
-    // The source of the audio: a recording played at the speed it was spoken, or the microphone.
-    let mut mic = None;
+    // A recording handed over whole, at the speed it was spoken.
     let mut playing = None;
-    match &args.file {
-        Some(path) => {
-            let samples = match opendive_voice::audio::read_file(path) {
-                Ok(samples) => samples,
-                Err(e) => {
-                    sink.cancel();
-                    clock.abort();
-                    eprintln!("{} {e}", ui.bad());
-                    return 2;
-                }
-            };
-            let into = sink.clone();
-            playing = Some(tokio::spawn(async move {
-                opendive_voice::mic::play(&samples, 150, |a| into.push(a)).await;
-                // The talk key comes up.
-                into.end();
-            }));
-        }
-        None => {
-            let into = audio_tx.clone();
-            match Mic::open(move |a| {
-                let _ = into.send(a.to_vec());
-            }) {
-                Ok(m) => mic = Some(m),
-                Err(e) => {
-                    sink.cancel();
-                    clock.abort();
-                    eprintln!("{} {e}", ui.bad());
-                    return 2;
-                }
+    if let (Some(path), false) = (&args.file, hearing.live) {
+        let samples = match opendive_voice::audio::read_file(path) {
+            Ok(samples) => samples,
+            Err(e) => {
+                sink.cancel();
+                clock.abort();
+                eprintln!("{} {e}", ui.bad());
+                return 2;
             }
-        }
-    }
-    if !ui.json {
-        match (&mic, &args.file) {
-            (Some(m), _) => println!(
-                "{} Listening on {}. Say what you want done. Ctrl-C to quit.",
-                ui.accent("●"),
-                m.device
-            ),
-            (None, Some(path)) => println!("{} Playing {}", ui.accent("●"), path.display()),
-            _ => {}
-        }
-    }
-    if !runtime.engine.is_running() {
-        stage.overlay.send(OverlayCmd::Phase(Phase::Listening));
+        };
+        let into = sink.clone();
+        playing = Some(tokio::spawn(async move {
+            opendive_voice::mic::play(&samples, 150, |a| into.push(a)).await;
+            // The talk key comes up.
+            into.end();
+        }));
     }
 
     let result = turn.result();
@@ -637,7 +824,7 @@ async fn one(
     let result = loop {
         tokio::select! {
             r = &mut result => break r,
-            Some(a) = audio.recv() => sink.push(&a),
+            Some(a) = hearing.audio.recv() => sink.push(&a),
             Some(ev) = heard.recv() => {
                 if let VoiceEvent::Partial(text) = ev {
                     show_heard(ui, live, &text);
@@ -654,16 +841,14 @@ async fn one(
             }
         }
     };
-    // The words are final. The microphone stays open only to hear the user talk over the
-    // task; otherwise it is closed here.
-    let open_ear = !args.no_interrupt && (mic.is_some() || args.then.is_some());
-    if !open_ear {
-        mic = None;
-    }
+    hearing.gate.rearm();
     if let Some(playing) = playing {
         playing.abort();
     }
     clear_heard(ui, live);
+    // The microphone stays open to hear the user talk over the task, unless they asked for
+    // it not to.
+    let open_ear = !args.no_interrupt && (hearing.live || args.then.is_some());
 
     if let Some(error) = &result.error {
         clock.abort();
@@ -672,16 +857,26 @@ async fn one(
     }
     let Some(handle) = result.session else {
         clock.abort();
-        if result.ending == Ending::Empty || result.text.trim().is_empty() {
+        let once = args.file.is_some() || args.once;
+        if result.ignored {
+            // A thinking sound or a start that went nowhere: nothing to do, nothing to ask.
             if !ui.json {
+                println!(
+                    "{}",
+                    ui.dim(&format!("Not a request: \"{}\"", result.text.trim()))
+                );
+            }
+            return if once { 1 } else { 0 };
+        }
+        if result.ending == Ending::Empty || result.text.trim().is_empty() {
+            // From a microphone this was a noise, and noises are not worth a line.
+            if !ui.json && !(hearing.live && !once) {
                 println!("{}", ui.dim("Heard nothing."));
             }
-            stage.overlay.send(OverlayCmd::Hide);
-            return if args.file.is_some() || args.once {
-                1
-            } else {
-                0
-            };
+            if !hearing.live {
+                stage.overlay.send(OverlayCmd::Hide);
+            }
+            return if once { 1 } else { 0 };
         }
         // The words went to a task that was already running.
         return 0;
@@ -693,13 +888,13 @@ async fn one(
     let outcome = if open_ear {
         // Whatever the microphone picked up while the words were being confirmed is the
         // tail of the request, not an interruption.
-        while audio.try_recv().is_ok() {}
+        while hearing.audio.try_recv().is_ok() {}
         let speaking = args.then.as_ref().map(|path| {
             speak_over(
                 path.clone(),
                 args.then_after_ms,
                 first_action.clone(),
-                audio_tx.clone(),
+                hearing.tx.clone(),
             )
         });
         let ear = Ear {
@@ -709,17 +904,29 @@ async fn one(
             live,
         };
         let outcome = ear
-            .follow(events, handle, lines, lines_open, &mut audio, &mut cuts)
+            .follow(events, handle, lines, lines_open, hearing, &mut cuts)
             .await;
         if let Some(speaking) = speaking {
             speaking.abort();
         }
         outcome
     } else {
-        crate::run::follow(runtime, events, handle, lines, lines_open, ui).await
+        // Nothing heard while the task runs is used, now or afterwards.
+        hearing.closed.store(true, Ordering::Relaxed);
+        let outcome = crate::run::follow(runtime, events, handle, lines, lines_open, ui).await;
+        while hearing.audio.try_recv().is_ok() {}
+        hearing.gate.rearm();
+        hearing.closed.store(false, Ordering::Relaxed);
+        outcome
     };
-    drop(mic);
     clock.abort();
+    // A task that ended without a word of its own still gets one, so the user need not look.
+    if speak && !speaker.audible() {
+        match outcome.status {
+            Status::Failed | Status::OutOfTurns => speaker.say("That did not work."),
+            _ => {}
+        }
+    }
     let first = first_action.load(Ordering::SeqCst);
     let t = result.timing;
     if ui.json {

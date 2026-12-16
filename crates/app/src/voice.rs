@@ -6,12 +6,10 @@
 // returned; the spoken text is handed to the system voice on standard input, never on a
 // command line.
 
-use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 use opendive_model::Service;
 use opendive_runtime::Config;
-use parking_lot::Mutex;
 
 #[cfg(test)]
 use opendive_runtime::voice::NO_SERVICE;
@@ -147,82 +145,7 @@ fn plain_reqwest(e: &reqwest::Error) -> &'static str {
 }
 
 /// Speaks with the system voice. One utterance at a time; a new one or `stop` cuts the last.
-#[derive(Default)]
-pub struct Speaker {
-    child: Mutex<Option<Child>>,
-}
-
-impl Speaker {
-    /// Say `text` aloud. Returns at once; failures are silent (speech is a convenience).
-    pub fn say(&self, text: &str) {
-        let text = text.trim();
-        if text.is_empty() {
-            return;
-        }
-        self.stop();
-        let Some(mut command) = speak_command() else {
-            return;
-        };
-        command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        let Ok(mut child) = command.spawn() else {
-            return;
-        };
-        if let Some(mut stdin) = child.stdin.take() {
-            use std::io::Write;
-            // Closing the pipe (the drop at the end of this block) starts the speech.
-            let _ = stdin.write_all(text.as_bytes());
-        }
-        *self.child.lock() = Some(child);
-    }
-
-    /// Stop speaking now.
-    pub fn stop(&self) {
-        if let Some(mut child) = self.child.lock().take() {
-            let _ = child.kill();
-            let _ = child.wait();
-        }
-    }
-}
-
-impl Drop for Speaker {
-    fn drop(&mut self) {
-        self.stop();
-    }
-}
-
-/// The command that reads text on standard input and speaks it.
-#[cfg(target_os = "macos")]
-fn speak_command() -> Option<Command> {
-    let mut c = Command::new("/usr/bin/say");
-    // "-f -" reads the text to speak from standard input.
-    c.args(["-f", "-"]);
-    Some(c)
-}
-
-#[cfg(windows)]
-fn speak_command() -> Option<Command> {
-    use std::os::windows::process::CommandExt;
-    /// CREATE_NO_WINDOW: no console window flashes up.
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let mut c = Command::new("powershell.exe");
-    c.args([
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        // Standard input is read as UTF-8 whatever the console's code page is.
-        "Add-Type -AssemblyName System.Speech; $r = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), [System.Text.Encoding]::UTF8); $v = New-Object System.Speech.Synthesis.SpeechSynthesizer; $v.Speak($r.ReadToEnd())",
-    ]);
-    c.creation_flags(CREATE_NO_WINDOW);
-    Some(c)
-}
-
-#[cfg(not(any(target_os = "macos", windows)))]
-fn speak_command() -> Option<Command> {
-    None
-}
+pub use opendive_voice::speak::Speaker;
 
 #[cfg(test)]
 mod tests {

@@ -4,7 +4,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use opendive_core::engine::{Engine, EngineConfig, EngineEvent, SettleConfig, Status, Vision};
+use opendive_core::engine::{
+    Engine, EngineConfig, EngineEvent, Heard, SettleConfig, Status, Vision,
+};
 use opendive_core::fake::{FakePlatform, Scene, ScriptModel};
 use opendive_core::overlay::NullOverlay;
 use opendive_core::platform::Platform;
@@ -212,7 +214,10 @@ async fn the_user_always_wins() {
         platform.inputs().is_empty(),
         "the agent must not act while the user is active"
     );
-    assert!(last_user_text(&model, 1).contains("the user took control"));
+    assert!(
+        last_user_text(&model, 1).contains("skip ")
+            && last_user_text(&model, 1).contains("the user used the mouse or keyboard")
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -556,7 +561,10 @@ async fn after_the_release_the_user_still_wins() {
     let out = handle.await.unwrap();
     assert_eq!(out.status, Status::Done);
     assert_eq!(platform.inputs().len(), 1, "the second action must not run");
-    assert!(last_user_text(&model, 1).contains("the user took control"));
+    assert!(
+        last_user_text(&model, 1).contains("skip ")
+            && last_user_text(&model, 1).contains("the user used the mouse or keyboard")
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -937,15 +945,81 @@ async fn steps_planned_before_the_user_spoke_do_not_run() {
         second.contains("@user actually, do something else\n"),
         "{second}"
     );
+    // Not a failure, and nothing the model could read as "paused".
     assert!(
-        second.contains("not run: the user said something new"),
+        second.contains("skip click \"Second\": the user spoke first"),
         "{second}"
     );
+    assert!(!second.contains("fail "), "{second}");
+    assert!(!second.contains("pause"), "{second}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pause_that_brings_no_words_changes_nothing() {
+    let mut scene = Scene::new("App", "w");
+    let first = scene.add(Role::Button, "First");
+    scene.add(Role::Button, "Second");
+    let platform = FakePlatform::new(scene);
+    let mut model = ScriptModel::new(["click \"First\"\nclick \"Second\"\ndone \"both\"\n"]);
+    model.piece_len = 10_000;
+    let model = Arc::new(model);
+    let eng = engine(&platform, &model, cfg());
+    // A noise is heard while the first click is being carried out.
+    let ear = eng.clone();
+    platform.on_input(move |_, hit| {
+        if hit.element == Some(first) {
+            ear.pause();
+        }
+    });
+    let session = eng.start("press both");
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert_eq!(clicks(&platform), 1, "it waits while there may be a voice");
+    // It was nothing.
+    assert_eq!(eng.heard(""), Heard::Nothing);
+    let out = session.await.unwrap();
+    assert_eq!(out.status, Status::Done);
+    assert_eq!(clicks(&platform), 2, "the step that was held ran");
+    // The model was never asked again, and never told of a pause.
+    assert_eq!(model.requests().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn thinking_sounds_and_false_starts_are_neither_orders_nor_answers() {
+    let platform = FakePlatform::new({
+        let mut scene = Scene::new("App", "w");
+        scene.add(Role::Button, "First");
+        scene
+    });
+    let model = Arc::new(ScriptModel::new([
+        "click \"First\"\nwait 300\nask \"which account?\"\n",
+        "done \"ok\"\n",
+    ]));
+    let eng = engine(&platform, &model, cfg());
+    let mut events = eng.subscribe();
+    let session = eng.start("log in");
+    // While it works: a sound, a start that went nowhere, what noise is transcribed as.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    for text in ["Hmm.", "Okay, just.", "Thank you."] {
+        assert_eq!(eng.heard(text), Heard::Nothing, "{text}");
+    }
+    // Once it has asked: a sound is still nothing, a short word is the answer.
+    while let Ok(ev) = events.recv().await {
+        if matches!(&ev, EngineEvent::Say { text, .. } if text.contains("which account")) {
+            break;
+        }
+    }
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    assert_eq!(eng.heard("Um."), Heard::Nothing);
+    assert_eq!(eng.heard("Okay, the first."), Heard::Told);
+    assert_eq!(session.await.unwrap().status, Status::Done);
+    let second = last_user_text(&model, 1);
+    assert!(second.contains("@user Okay, the first."), "{second}");
+    assert!(!second.contains("Hmm"), "{second}");
+    assert!(!second.contains("Thank you"), "{second}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_spoken_stop_ends_it_and_a_spoken_yes_or_no_answers_its_question() {
-    use opendive_core::engine::Heard;
     let scene = || {
         let mut scene = Scene::new("App", "w");
         scene.add(Role::Button, "Go");

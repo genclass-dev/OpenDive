@@ -44,6 +44,26 @@ impl Vad {
         }
     }
 
+    /// A detector that already knows how loud the room is (from `noise_db` of another one).
+    /// A new detector takes a couple of seconds to learn that, and until it has, it takes a
+    /// room that is not silent for a voice.
+    pub fn knowing(noise_db: f32) -> Self {
+        Self {
+            noise_db: noise_db.clamp(-80.0, -20.0),
+            ..Self::new()
+        }
+    }
+
+    /// The background level it has settled on, in dB relative to full scale.
+    pub fn noise_db(&self) -> f32 {
+        self.noise_db
+    }
+
+    /// Start over on a new stretch of audio in the same room.
+    pub fn rewind(&mut self) {
+        *self = Self::knowing(self.noise_db);
+    }
+
     /// Feed audio. Returns true when this piece contained speech.
     pub fn push(&mut self, samples: &[i16]) -> bool {
         let mut voiced = false;

@@ -22,6 +22,72 @@ pub fn default_model(service: Service) -> Option<&'static str> {
     }
 }
 
+/// The language the recogniser is told to expect: the one the settings name, else this
+/// computer's. Empty when neither is known or the settings say "detect": the recogniser
+/// then guesses from the audio.
+pub fn language(cfg: &Config) -> String {
+    let named = cfg.voice.language.trim().to_lowercase();
+    match named.as_str() {
+        "" => system_language().unwrap_or_default(),
+        "detect" | "auto" => String::new(),
+        _ => named,
+    }
+}
+
+/// The language part of a locale name: "en" from "en_CA.UTF-8" or "en-CA". None for "C",
+/// "POSIX" and anything that is not a two or three letter code.
+fn language_of(locale: &str) -> Option<String> {
+    let code: String = locale
+        .trim()
+        .chars()
+        .take_while(|c| c.is_ascii_alphabetic())
+        .collect::<String>()
+        .to_lowercase();
+    let ok = (2..=3).contains(&code.len()) && locale.trim().len() != 1;
+    (ok && code != "c" && !locale.trim().eq_ignore_ascii_case("posix")).then_some(code)
+}
+
+fn system_language() -> Option<String> {
+    for name in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+        if let Some(code) = std::env::var(name).ok().and_then(|v| language_of(&v)) {
+            return Some(code);
+        }
+    }
+    // A program started from the Dock has none of those: ask the system.
+    #[cfg(target_os = "macos")]
+    {
+        let out = std::process::Command::new("/usr/bin/defaults")
+            .args(["read", "-g", "AppleLocale"])
+            .output()
+            .ok()?;
+        language_of(&String::from_utf8_lossy(&out.stdout))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        None
+    }
+}
+
+#[cfg(test)]
+mod language_tests {
+    use super::*;
+
+    #[test]
+    fn the_language_comes_from_the_settings_or_the_computer() {
+        assert_eq!(language_of("en_CA.UTF-8").as_deref(), Some("en"));
+        assert_eq!(language_of("fr-FR").as_deref(), Some("fr"));
+        assert_eq!(language_of("fil_PH").as_deref(), Some("fil"));
+        for none in ["C", "POSIX", "", "C.UTF-8", "12"] {
+            assert_eq!(language_of(none), None, "{none}");
+        }
+        let mut cfg = Config::default();
+        cfg.voice.language = "FR".into();
+        assert_eq!(language(&cfg), "fr");
+        cfg.voice.language = "detect".into();
+        assert_eq!(language(&cfg), "");
+    }
+}
+
 /// Shown on the microphone button when no transcription service can be used.
 pub const NO_SERVICE: &str = "Voice needs an OpenAI-compatible transcription service";
 

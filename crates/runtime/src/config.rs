@@ -77,6 +77,10 @@ pub struct VoiceConfig {
     pub model: String,
     /// Speak the agent's words aloud with the system voice.
     pub speak: bool,
+    /// The language that is spoken, as a code such as "en" or "fr". Empty: this computer's
+    /// language. "detect": the recogniser guesses from each request, which goes wrong on
+    /// short ones.
+    pub language: String,
     /// Recognise speech while the person is still speaking, where the service offers it.
     pub streaming: bool,
     /// Ask the model as soon as the words look finished, before the recogniser has confirmed
@@ -239,7 +243,8 @@ impl Default for VoiceConfig {
             enabled: true,
             service: String::new(),
             model: String::new(),
-            speak: false,
+            speak: true,
+            language: String::new(),
             streaming: true,
             early_start: true,
             double_check: true,

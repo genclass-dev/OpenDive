@@ -17,6 +17,7 @@ use std::time::Duration;
 
 use opendive_core::clock::now_ms;
 use opendive_core::engine::{Engine, Heard, Hold, Outcome};
+use opendive_core::spoken;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
@@ -33,6 +34,10 @@ pub struct TurnOpts {
     /// Hands-free: this much silence after speech ends the request. `None`: the caller ends
     /// it with `Turn::end` (a key was released).
     pub end_silence_ms: Option<u32>,
+    /// Hands-free: the silence asked for instead when the words so far do not look finished
+    /// (they trail off on a comma, or end on a word that needs another). People stop to
+    /// think in the middle of a request; ending there cuts it in two.
+    pub unfinished_silence_ms: u32,
     /// Hands-free: give up when nothing is said for this long.
     pub no_speech_ms: u32,
     /// The longest request.
@@ -47,6 +52,9 @@ pub struct TurnOpts {
     /// Read the screen and open the connections the moment listening starts, so that work is
     /// done by the time there are words. Costs no model request.
     pub prepare: bool,
+    /// How loud the room is, when the caller has been listening to it already (see
+    /// `Vad::knowing`).
+    pub noise_db: Option<f32>,
 }
 
 impl Default for TurnOpts {
@@ -55,11 +63,13 @@ impl Default for TurnOpts {
             speculate: true,
             pause_ms: 150,
             end_silence_ms: None,
+            unfinished_silence_ms: 1_600,
             no_speech_ms: 6000,
             max_ms: 60_000,
             mid_starts: crate::spec::MID_REQUEST_STARTS,
             settle_ms: crate::spec::SETTLE_MS as u32,
             prepare: true,
+            noise_db: None,
         }
     }
 }
@@ -122,8 +132,14 @@ pub struct TurnResult {
     pub said: bool,
     /// What the session that was already running made of them.
     pub heard: Option<Heard>,
+    /// The words asked for nothing (a thinking sound, a false start): no session was started.
+    pub ignored: bool,
     pub timing: TurnTiming,
 }
+
+/// How much voice it takes for a running task to make way when no recognised word has done
+/// it first: four tenths of a second.
+const INTERRUPT_AFTER_SAMPLES: usize = (crate::SAMPLE_RATE * 4 / 10) as usize;
 
 /// The time now, never zero (zero means "did not happen" in `TurnTiming`).
 fn stamp() -> u64 {
@@ -193,6 +209,8 @@ impl Turn {
             said: false,
             heard: None,
             paused: pause_now,
+            skipped: false,
+            ignored: false,
             events: events.clone(),
             timing: TurnTiming {
                 began_ms: stamp(),
@@ -236,6 +254,7 @@ impl Turn {
             session: None,
             said: false,
             heard: None,
+            ignored: false,
             timing: TurnTiming::default(),
         })
     }
@@ -251,6 +270,9 @@ struct EngineLauncher {
     heard: Option<Heard>,
     /// This turn paused the session that was running, and has not let it go on yet.
     paused: bool,
+    /// The last early start was asked for words that are no request, and was not made.
+    skipped: bool,
+    ignored: bool,
     events: Option<mpsc::UnboundedSender<VoiceEvent>>,
     timing: TurnTiming,
 }
@@ -270,11 +292,24 @@ impl EngineLauncher {
             self.engine.resume();
         }
     }
+
+    /// The words asked for nothing: whatever was prepared for them ends unseen.
+    fn ignore(&mut self) {
+        if let Some((_, hold)) = self.held.take() {
+            hold.cancel();
+        }
+        self.ignored = true;
+    }
 }
 
 impl Launcher for EngineLauncher {
     fn launch(&mut self, text: &str) {
         if self.follow_up {
+            return;
+        }
+        // "Okay, just" is not worth a model request.
+        self.skipped = spoken::not_a_request(text);
+        if self.skipped {
             return;
         }
         match &self.held {
@@ -296,6 +331,10 @@ impl Launcher for EngineLauncher {
     }
 
     fn release(&mut self) {
+        if self.skipped {
+            self.ignore();
+            return;
+        }
         if let Some((handle, hold)) = self.held.take() {
             hold.release();
             self.session = Some(handle);
@@ -315,6 +354,9 @@ impl Launcher for EngineLauncher {
             self.heard = Some(self.engine.heard(text));
             self.paused = false;
             self.said = true;
+        } else if spoken::not_a_request(text) {
+            self.ignore();
+            return;
         } else if let Some((handle, hold)) = self.held.take() {
             // The prepared session has the screen already: give it the words and let it go.
             hold.task(text);
@@ -340,13 +382,16 @@ async fn run(
             let _ = tx.send(ev);
         }
     };
-    let mut vad = Vad::new();
+    let mut vad = opts.noise_db.map(Vad::knowing).unwrap_or_default();
     let mut spec = Speculator::new(opts.speculate && !l.follow_up)
         .with_mid_starts(opts.mid_starts)
         .with_settle(opts.settle_ms as u64);
     let mut heard = false;
     let mut paused = false;
     let mut ended = false;
+    // Sound that counted as a voice so far, and the latest words of the recogniser.
+    let mut voiced_samples = 0usize;
+    let mut words = String::new();
     let limit = tokio::time::sleep(Duration::from_millis(opts.max_ms as u64));
     tokio::pin!(limit);
 
@@ -371,8 +416,14 @@ async fn run(
                     if voiced {
                         if !heard {
                             heard = true;
-                            l.interrupt();
                             say(VoiceEvent::Speech);
+                        }
+                        // A click, a cough or a door is over sooner than this: a task that
+                        // is running makes way only for a voice that keeps going (or for
+                        // the first recognised word, below).
+                        voiced_samples += samples.len();
+                        if voiced_samples >= INTERRUPT_AFTER_SAMPLES {
+                            l.interrupt();
                         }
                         if paused {
                             paused = false;
@@ -387,6 +438,11 @@ async fn run(
                         spec.on_pause(stamp(), &mut l);
                     }
                     if let Some(end) = opts.end_silence_ms {
+                        let end = if spoken::looks_unfinished(&words) {
+                            end.max(opts.unfinished_silence_ms)
+                        } else {
+                            end
+                        };
                         let quiet = heard && vad.silence_ms() >= end;
                         let nothing = !heard && vad.position_ms() >= opts.no_speech_ms as u64;
                         end_now = quiet || nothing;
@@ -401,6 +457,10 @@ async fn run(
             },
             ev = stt.recv() => match ev {
                 Some(SttEvent::Partial(text)) => {
+                    if !spoken::only_sounds(&text) {
+                        l.interrupt();
+                    }
+                    words.clone_from(&text);
                     spec.on_partial(&text, stamp(), &mut l);
                     say(VoiceEvent::Partial(text));
                 }
@@ -458,6 +518,7 @@ async fn run(
         session: l.session.take(),
         said: l.said,
         heard: l.heard,
+        ignored: l.ignored,
         timing: l.timing,
     }
 }

@@ -228,8 +228,9 @@ mod tests {
         }
         let got = got.lock().unwrap();
         let want = SAMPLE_RATE as usize;
+        // The filter holds back its reach (a millisecond or so) until more audio comes.
         assert!(
-            got.len() >= want - 4 && got.len() <= want + 4,
+            got.len() >= want - 40 && got.len() <= want + 4,
             "{} samples",
             got.len()
         );

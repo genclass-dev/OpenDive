@@ -96,31 +96,79 @@ pub fn downmix(interleaved: &[i16], channels: usize) -> Vec<i16> {
         .collect()
 }
 
-/// Converts mono audio at any rate to `SAMPLE_RATE`, piece by piece. Linear interpolation,
-/// with a short average first when the source rate is higher (enough for speech).
+/// Converts mono audio at any rate to `SAMPLE_RATE`, piece by piece.
+///
+/// A windowed-sinc filter: everything above half the lower of the two rates is removed before
+/// the samples are taken, so the highs of a 48 kHz microphone neither fold back into the
+/// speech band (which a recogniser hears as noise on every consonant) nor get dulled along
+/// with it. The output runs `reach` source samples (about a millisecond) behind the input.
 pub struct Resampler {
     from: u32,
-    /// Position of the next output sample, in source samples, relative to `prev`.
+    /// Source samples per output sample.
+    step: f64,
+    /// How far the filter reaches to each side, in source samples.
+    reach: usize,
+    /// Filter weights for `PHASES + 1` positions between two source samples, `2 * reach + 1`
+    /// weights each.
+    table: Vec<f32>,
+    /// Source samples still within reach, after `reach` zeros that stand for the time before
+    /// the first one.
+    buf: Vec<f32>,
+    /// Where the next output sample lies, in source samples from the start of `buf`.
     pos: f64,
-    prev: f32,
-    primed: bool,
-    smooth: f32,
 }
+
+/// Zero crossings of the filter to each side: more is a sharper cut and more work.
+const ZEROS: f64 = 12.0;
+/// Filter positions kept between two source samples; positions in between are interpolated.
+const PHASES: usize = 64;
 
 impl Resampler {
     pub fn new(from: u32) -> Self {
+        let from = from.max(1);
+        let step = from as f64 / SAMPLE_RATE as f64;
+        // The cut, in cycles per source sample: just under half the lower rate.
+        let cut = 0.5 * (1.0 / step).min(1.0) * 0.94;
+        let reach = (ZEROS / (2.0 * cut)).ceil() as usize;
+        let taps = 2 * reach + 1;
+        let mut table = Vec::with_capacity((PHASES + 1) * taps);
+        for phase in 0..=PHASES {
+            let offset = phase as f64 / PHASES as f64;
+            let row: Vec<f64> = (0..taps)
+                .map(|j| {
+                    // Distance of this source sample from the output position.
+                    let t = j as f64 - reach as f64 - offset;
+                    let x = t / (reach as f64 + 1.0);
+                    if x.abs() >= 1.0 {
+                        return 0.0;
+                    }
+                    let a = std::f64::consts::TAU * cut * t;
+                    let sinc = if a.abs() < 1e-9 { 1.0 } else { a.sin() / a };
+                    // A Blackman window.
+                    let pi = std::f64::consts::PI;
+                    let window = 0.42 + 0.5 * (pi * x).cos() + 0.08 * (2.0 * pi * x).cos();
+                    2.0 * cut * sinc * window
+                })
+                .collect();
+            // A steady level comes out at exactly the same level.
+            let sum: f64 = row.iter().sum();
+            table.extend(row.iter().map(|w| (w / sum) as f32));
+        }
         Self {
-            from: from.max(1),
-            pos: 0.0,
-            prev: 0.0,
-            primed: false,
-            smooth: 0.0,
+            from,
+            step,
+            reach,
+            table,
+            buf: vec![0.0; reach],
+            pos: reach as f64,
         }
     }
 
+    /// Convert a whole recording.
     pub fn run(mut self, mono: &[i16]) -> Vec<i16> {
         let mut out = Vec::new();
         self.push(mono, &mut out);
+        self.finish(&mut out);
         out
     }
 
@@ -130,30 +178,40 @@ impl Resampler {
             out.extend_from_slice(mono);
             return;
         }
-        let step = self.from as f64 / SAMPLE_RATE as f64;
-        // One-pole low-pass when going down, so the highs do not fold back.
-        let alpha = if step > 1.0 { (1.0 / step) as f32 } else { 1.0 };
-        for &raw in mono {
-            let x = if alpha < 1.0 {
-                self.smooth += alpha * (raw as f32 - self.smooth);
-                self.smooth
-            } else {
-                raw as f32
-            };
-            if !self.primed {
-                self.prev = x;
-                self.primed = true;
-                self.smooth = x;
-                continue;
+        self.buf.extend(mono.iter().map(|&s| s as f32));
+        let taps = 2 * self.reach + 1;
+        loop {
+            let at = self.pos.floor();
+            let first = at as usize - self.reach;
+            if first + taps > self.buf.len() {
+                break;
             }
-            // Output samples that fall between `prev` (at 0) and `x` (at 1).
-            while self.pos < 1.0 {
-                let v = self.prev + (x - self.prev) * self.pos as f32;
-                out.push(v.round().clamp(-32768.0, 32767.0) as i16);
-                self.pos += step;
+            let phase = (self.pos - at) * PHASES as f64;
+            let row = phase.floor() as usize;
+            let blend = (phase - row as f64) as f32;
+            let near = &self.table[row * taps..(row + 1) * taps];
+            let far = &self.table[(row + 1) * taps..(row + 2) * taps];
+            let mut v = 0.0f32;
+            for ((x, a), b) in self.buf[first..first + taps].iter().zip(near).zip(far) {
+                v += x * (a + (b - a) * blend);
             }
-            self.pos -= 1.0;
-            self.prev = x;
+            out.push(v.round().clamp(-32768.0, 32767.0) as i16);
+            self.pos += self.step;
+        }
+        // Forget what no later output can reach.
+        let done = (self.pos.floor() as usize).saturating_sub(self.reach);
+        if done > 0 {
+            self.buf.drain(..done.min(self.buf.len()));
+            self.pos -= done as f64;
+        }
+    }
+
+    /// The recording is over: write the last samples, which were waiting for audio that will
+    /// not come.
+    pub fn finish(&mut self, out: &mut Vec<i16>) {
+        if self.from != SAMPLE_RATE {
+            let quiet = vec![0i16; self.reach];
+            self.push(&quiet, out);
         }
     }
 }
@@ -203,7 +261,44 @@ mod tests {
         for piece in audio.chunks(441) {
             r.push(piece, &mut pieces);
         }
+        r.finish(&mut pieces);
         assert_eq!(whole, pieces);
+    }
+
+    fn pure(rate: u32, hz: f32, ms: u32) -> Vec<i16> {
+        (0..rate * ms / 1000)
+            .map(|i| ((i as f32 / rate as f32 * hz * std::f32::consts::TAU).sin() * 8000.0) as i16)
+            .collect()
+    }
+
+    /// The level of the steady middle of a signal.
+    fn level(samples: &[i16]) -> f32 {
+        let mid = &samples[samples.len() / 4..samples.len() * 3 / 4];
+        (mid.iter().map(|s| (*s as f32).powi(2)).sum::<f32>() / mid.len() as f32).sqrt()
+    }
+
+    #[test]
+    fn speech_frequencies_pass_and_what_would_fold_back_is_removed() {
+        let full = level(&pure(SAMPLE_RATE, 1000.0, 300));
+        for rate in [44_100u32, 48_000, 96_000] {
+            // Consonants live up here; they must arrive at full strength.
+            for hz in [300.0, 3_000.0, 7_000.0, 9_000.0] {
+                let out = level(&Resampler::new(rate).run(&pure(rate, hz, 300)));
+                assert!(
+                    out > full * 0.95 && out < full * 1.05,
+                    "{rate} Hz, {hz}: {out} of {full}"
+                );
+            }
+            // Above half the internal rate: it would come out as a tone that was never
+            // there.
+            for hz in [13_500.0, 16_000.0, 20_000.0] {
+                let out = level(&Resampler::new(rate).run(&pure(rate, hz, 300)));
+                assert!(out < full * 0.01, "{rate} Hz, {hz}: {out} of {full}");
+            }
+        }
+        // Going up (a 16 kHz recording): nothing is lost.
+        let out = level(&Resampler::new(16_000).run(&pure(16_000, 3_000.0, 300)));
+        assert!(out > full * 0.95, "{out} of {full}");
     }
 
     #[test]

@@ -112,6 +112,12 @@ enum Cmd {
         /// Milliseconds after the task's first action at which the second recording starts
         #[arg(long, default_value_t = 0, requires = "then")]
         then_after: u64,
+        /// Play the recording as a microphone would hear it: wait for a voice, end on silence
+        #[arg(long, requires = "file")]
+        as_mic: bool,
+        /// Do not speak the answers aloud
+        #[arg(long)]
+        quiet: bool,
     },
     /// Check permissions, screen reading speed and the model connection
     Doctor {
@@ -394,6 +400,8 @@ fn main() {
             no_interrupt,
             then,
             then_after,
+            as_mic,
+            quiet,
         }) => listen::listen(
             cfg,
             listen::ListenArgs {
@@ -403,6 +411,8 @@ fn main() {
                 no_interrupt,
                 then,
                 then_after_ms: then_after,
+                as_mic,
+                quiet,
             },
             ui,
         ),
