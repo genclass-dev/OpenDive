@@ -115,9 +115,9 @@ enum Cmd {
         /// Play the recording as a microphone would hear it: wait for a voice, end on silence
         #[arg(long, requires = "file")]
         as_mic: bool,
-        /// Do not speak the answers aloud
+        /// Speak the answers aloud (it is silent otherwise)
         #[arg(long)]
-        quiet: bool,
+        speak: bool,
     },
     /// Check permissions, screen reading speed and the model connection
     Doctor {
@@ -401,7 +401,7 @@ fn main() {
             then,
             then_after,
             as_mic,
-            quiet,
+            speak,
         }) => listen::listen(
             cfg,
             listen::ListenArgs {
@@ -412,7 +412,7 @@ fn main() {
                 then,
                 then_after_ms: then_after,
                 as_mic,
-                quiet,
+                speak,
             },
             ui,
         ),

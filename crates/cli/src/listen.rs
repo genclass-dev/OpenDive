@@ -8,8 +8,8 @@
 // While a task runs the user can talk over it: a voice that keeps going (or a recognised
 // word) pauses the task, and the words, once confirmed, stop it, answer its question or
 // change its direction. A sound that turns out to be nothing changes nothing.
-// The agent's words are spoken aloud; while they are, the microphone hears nothing, so the
-// computer does not answer itself.
+// It says nothing aloud unless asked to (--speak); while it speaks, the microphone hears
+// nothing, so the computer does not answer itself.
 // Invariants: nothing acts before the recogniser's final text; with --practice nothing on
 // this computer is touched; the API key goes only to the transcription service the settings
 // name; with --no-interrupt nothing the microphone hears while a task runs is used.
@@ -57,8 +57,8 @@ pub struct ListenArgs {
     /// Play the recording through the path a microphone takes (waiting for a voice, ending
     /// on silence) instead of handing it over whole.
     pub as_mic: bool,
-    /// Do not speak the agent's words aloud.
-    pub quiet: bool,
+    /// Speak the agent's words aloud (silent otherwise).
+    pub speak: bool,
 }
 
 /// Listen for spoken requests and exit the process.
@@ -239,7 +239,7 @@ async fn session(cfg: Config, args: ListenArgs, ui: Ui, native_overlay: bool) ->
     };
     let early = cfg.voice.early_start;
     // A recording is for tests and measurements: those stay silent.
-    let speak = cfg.voice.speak && !args.quiet && !ui.json && args.file.is_none();
+    let speak = (cfg.voice.speak || args.speak) && !ui.json && args.file.is_none();
     let stage = match stage(cfg, &args, ui, native_overlay) {
         Ok(stage) => stage,
         Err(code) => return code,
@@ -265,7 +265,7 @@ async fn session(cfg: Config, args: ListenArgs, ui: Ui, native_overlay: bool) ->
     stage.runtime.engine.warm();
     stt.warm().await;
 
-    // The agent's words, aloud.
+    // The agent's words, aloud, only when asked for.
     let speaker = Arc::new(Speaker::default());
     let voice = speak.then(|| {
         let speaker = speaker.clone();
@@ -364,8 +364,6 @@ async fn session(cfg: Config, args: ListenArgs, ui: Ui, native_overlay: bool) ->
             early,
             ui,
             &mut hearing,
-            &speaker,
-            speak,
             &mut lines,
             &mut lines_open,
         )
@@ -733,8 +731,6 @@ async fn one(
     early: bool,
     ui: Ui,
     hearing: &mut Hearing,
-    speaker: &Speaker,
-    speak: bool,
     lines: &mut mpsc::UnboundedReceiver<String>,
     lines_open: &mut bool,
 ) -> i32 {
@@ -920,13 +916,7 @@ async fn one(
         outcome
     };
     clock.abort();
-    // A task that ended without a word of its own still gets one, so the user need not look.
-    if speak && !speaker.audible() {
-        match outcome.status {
-            Status::Failed | Status::OutOfTurns => speaker.say("That did not work."),
-            _ => {}
-        }
-    }
+
     let first = first_action.load(Ordering::SeqCst);
     let t = result.timing;
     if ui.json {
