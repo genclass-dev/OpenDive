@@ -6,7 +6,7 @@
       "lastModified": "Tue, 15 Dec 2026 19:16:14 GMT"
     },
     "app-builds": {
-      "etag": "W/\"0x8DF5B224623CB74\"",
+      "etag": "W/\"0x8DF5B47EF25F489\"",
       "items": {
         "26.1209.22210": {
           "h": "51c8cd6bd645982c",
@@ -36,6 +36,10 @@
           "h": "6e5bc83927f132b2",
           "s": "6e5bc839"
         },
+        "26.1212.42035": {
+          "h": "77fc87bc3d691f4d",
+          "s": "77fc87bc"
+        },
         "26.727.51351": {
           "h": "27ccc58b18fc1f46",
           "s": "27ccc58b"
@@ -57,23 +61,23 @@
           "s": "4b0bed09"
         }
       },
-      "lastModified": "Wed, 16 Dec 2026 03:11:27 GMT"
+      "lastModified": "Wed, 16 Dec 2026 07:41:02 GMT"
     },
     "changelog-rss": {
-      "etag": "W/\"6109f06b71f3919838471fa609b24182\"",
+      "etag": "W/\"9c35dcea833e9229add43794e22cc0df\"",
       "items": {
         "https://developers.openai.com/codex/changelog/#codex-2026-12-14-skydive": {
           "h": "0e3b128e9e7a2f5c",
           "s": "198b6d06 3dd78b6a"
         }
       },
-      "lastModified": "Wed, 16 Dec 2026 06:06:06 GMT"
+      "lastModified": "Wed, 16 Dec 2026 06:58:08 GMT"
     },
     "community-tag": {
       "items": {
         "community.openai.com-topic-1431315": {
-          "h": "e46ca12debcab2b2",
-          "s": "0c2688d3 2c524646 2de126c9 3c58cb66 46576606 4ee22538 5ec3ddd5 68df5741 6bab5325 8ff8e450 9bd3b886 ab8503a6 c41b2cdc cb166058 cd608320 d83deb01 f18c716c f8203a57 faa9a2cf"
+          "h": "c4d040fd672065fd",
+          "s": "04945726 0c2688d3 2c524646 2de126c9 3c58cb66 46576606 4ee22538 5ec3ddd5 6bab5325 8ff8e450 9bd3b886 ab8503a6 c41b2cdc cb166058 cd608320 d83deb01 f18c716c f8203a57 faa9a2cf"
         }
       }
     },
