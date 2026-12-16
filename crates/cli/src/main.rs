@@ -45,7 +45,7 @@ struct Opts {
     speed: Option<SpeedArg>,
     #[arg(long, global = true, value_enum)]
     pointer: Option<PointerArg>,
-    /// Screenshots for the model: off, auto (when the listing is thin or the model asks), always
+    /// Pictures for the model: off, auto (a small one of what the text cannot describe, a full one when asked), always
     #[arg(long, global = true, value_enum)]
     vision: Option<VisionArg>,
     /// Do not pause before sending, deleting or running commands (payments still wait for a yes)
