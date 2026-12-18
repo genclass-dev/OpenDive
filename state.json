@@ -1,9 +1,9 @@
 {
   "sources": {
     "api-changelog": {
-      "etag": "W/\"1723a24285efd484e1120ad58ec18a35\"",
+      "etag": "W/\"ba05b762b89bcfd7d27d7c14bd9c740a\"",
       "items": {},
-      "lastModified": "Wed, 16 Dec 2026 19:56:31 GMT"
+      "lastModified": "Fri, 18 Dec 2026 16:18:43 GMT"
     },
     "app-builds": {
       "etag": "W/\"0x8DF5C64470C84F2\"",
@@ -68,14 +68,14 @@
       "lastModified": "Thu, 17 Dec 2026 17:36:26 GMT"
     },
     "changelog-rss": {
-      "etag": "W/\"42ff7f8e45b596b2db0a8d3ae0103b72\"",
+      "etag": "W/\"10d04e6b32b7e1186d1db9344348e9dc\"",
       "items": {
         "https://developers.openai.com/codex/changelog/#codex-2026-12-14-skydive": {
           "h": "0e3b128e9e7a2f5c",
           "s": "198b6d06 3dd78b6a"
         }
       },
-      "lastModified": "Fri, 18 Dec 2026 07:57:08 GMT"
+      "lastModified": "Fri, 18 Dec 2026 16:18:19 GMT"
     },
     "community-tag": {
       "items": {
