@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "help-skydive--use-skydive--6016d96c8d",
+  "title": "Use Skydive",
+  "date": null,
+  "detected_at": "2026-12-18T22:22:43Z",
+  "change": "updated",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "An existing section in the Help Center article on using Skydive changed: 3 sentences are new or reworded. It mentions skydive 4 times. It appears to be about keyboard shortcuts, macOS and apps, windows or files. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "Select Skydive in the ChatGPT app or press your keyboard shortcut. On Mac, the default shortcut is Control + Space . On Mac, Skydive opens at the top center of your screen.",
+  "topics": [
+    "keyboard shortcuts",
+    "macOS",
+    "apps, windows or files"
+  ],
+  "content_hash": "96bd77cc062399b3"
+}

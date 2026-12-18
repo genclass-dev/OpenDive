@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "help-skydive--ask-for-guidance-or-request-an-edit--79847cc694",
+  "title": "Use Skydive / Ask for guidance or request an edit",
+  "date": null,
+  "detected_at": "2026-12-18T22:22:43Z",
+  "change": "updated",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "An existing section in the Help Center article on using Skydive changed: 1 sentence is new or reworded. It mentions skydive 4 times. It appears to be about voice input, typed input, keyboard shortcuts and macOS. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "On Mac, you can also press Command + D while Skydive is active to switch between Voice and Typing .",
+  "topics": [
+    "voice input",
+    "typed input",
+    "keyboard shortcuts",
+    "macOS"
+  ],
+  "content_hash": "ad8b46780a3f0b4d"
+}

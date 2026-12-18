@@ -1,9 +1,9 @@
 {
   "sources": {
     "api-changelog": {
-      "etag": "W/\"ba05b762b89bcfd7d27d7c14bd9c740a\"",
+      "etag": "W/\"e1866ec27880dcce38e2f531dfa4fc91\"",
       "items": {},
-      "lastModified": "Fri, 18 Dec 2026 16:18:43 GMT"
+      "lastModified": "Fri, 18 Dec 2026 22:08:33 GMT"
     },
     "app-builds": {
       "etag": "W/\"0x8DF5D29FC439013\"",
@@ -139,12 +139,16 @@
           "s": "12f67f85 47bd82a7 6c6ffc69 8ac59747 f31db067 fd3582e3"
         },
         "overview/find-skydive-in-the-desktop-app": {
-          "h": "fa5d4ed4b9c8fc10",
-          "s": "06071170 37a0e909 4339b479 44751e23 47bd82a7 74ea4a5b 92d4a422 c737dcc6 fbecea5a"
+          "h": "e5987201a7dd8d06",
+          "s": "06071170 37a0e909 44751e23 47bd82a7 74ea4a5b 92d4a422 c737dcc6 ce94928b fbecea5a"
         },
         "overview/find-skydive-in-the-mac-app": {
           "h": "216b9b677c8445a8",
           "s": "006abbf9 44751e23 47bd82a7 50e5a4f5 574135bb 5cbe8181 665ce367 6cefecba 74e492d5 74ea4a5b 7ce40b83 8f107dbb 922e22cc 947ccc0e d5d3a7a3 ed479c69"
+        },
+        "overview/holiday-promotion": {
+          "h": "a898745d32ec191c",
+          "s": "218baf1e 395fc951 47bd82a7 7651192c 9d488bab 9f6c85b0 ad1ab95c b478cc6e e4a26dbb"
         },
         "set-up-skydive": {
           "h": "abb77d7320a9e2a8",
@@ -187,12 +191,12 @@
           "s": "0ee7fb3e 398575d7 3d1c9700 5adde612 6548b73b 66aaa364 79f6ba57 88ad5e34 8b9ab567 b166204e c0958eda cd992495"
         },
         "use-skydive": {
-          "h": "5a8a19fb1bbc88fa",
-          "s": "20a66a78 4951d622 75d66b3c 7e057eb9 bed59716"
+          "h": "96bd77cc062399b3",
+          "s": "0dde8063 20a66a78 4951d622 52a6cd74 59dbfce8 75d66b3c"
         },
         "use-skydive/ask-for-guidance-or-request-an-edit": {
-          "h": "b7caa357297bce8b",
-          "s": "17420373 1c07b73f 2ca7913a 742a97de 822349ce c71ed9ea dea4a5dd eebc709a f3f2873e"
+          "h": "ad8b46780a3f0b4d",
+          "s": "1c07b73f 2ca7913a 6141637b 742a97de 822349ce c71ed9ea dea4a5dd eebc709a f3f2873e"
         },
         "use-skydive/clear-a-pointer-drawing-or-note": {
           "h": "506395bf033395c7",
@@ -206,9 +210,13 @@
           "h": "65ec49dcccd71386",
           "s": "2bf97321 822349ce 8440d337 cd410660"
         },
+        "use-skydive/send-feedback-or-quit-skydive-on-mac": {
+          "h": "002e9ba34615c14b",
+          "s": "2bf97321 822349ce 8440d337 b38f1240"
+        },
         "use-skydive/take-over-or-stop-a-task": {
-          "h": "e9abc23a04e9ee1d",
-          "s": "06e6ae78 44cdd2ad 7b2bbcd6 822349ce 99e12e52 d8de68be e9748273"
+          "h": "1abb96885b44cfd7",
+          "s": "06e6ae78 44cdd2ad 7b2bbcd6 822349ce 8e4f1397 99e12e52 bd77b405 e9748273"
         },
         "using-skydive-on-mac-and-windows": {
           "h": "d2ba60cb1e2b2b8e",

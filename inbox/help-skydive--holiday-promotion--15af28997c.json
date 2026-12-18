@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "help-skydive--holiday-promotion--15af28997c",
+  "title": "Overview / Holiday promotion",
+  "date": null,
+  "detected_at": "2026-12-18T22:22:43Z",
+  "change": "new",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "A new section appeared in the Help Center article on using Skydive. It mentions skydive 5 times. It appears to be about speed and availability or plans. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "Overview. Holiday promotion During the holiday promotion, eligible customers can try Skydive for free for up to 60 minutes each week at Default speed. This promo will be rolling out gradually to eligible users and regions. - With ChatGPT Plus , you can try Skydive outside...",
+  "topics": [
+    "speed",
+    "availability or plans"
+  ],
+  "content_hash": "a898745d32ec191c"
+}

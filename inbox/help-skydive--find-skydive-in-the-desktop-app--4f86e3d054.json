@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "help-skydive--find-skydive-in-the-desktop-app--4f86e3d054",
+  "title": "Overview / Find Skydive in the desktop app",
+  "date": null,
+  "detected_at": "2026-12-18T22:22:43Z",
+  "change": "updated",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "An existing section in the Help Center article on using Skydive changed: 1 sentence is new or reworded. It mentions skydive 3 times. It appears to be about availability or plans. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "- If you use more than one account or workspace, switch to the one with the eligible plan, seat, or holiday offer.",
+  "topics": [
+    "availability or plans"
+  ],
+  "content_hash": "e5987201a7dd8d06"
+}

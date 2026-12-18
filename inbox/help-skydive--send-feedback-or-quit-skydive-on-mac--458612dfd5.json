@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "help-skydive--send-feedback-or-quit-skydive-on-mac--458612dfd5",
+  "title": "Use Skydive / Send feedback or quit Skydive on Mac",
+  "date": null,
+  "detected_at": "2026-12-18T22:22:43Z",
+  "change": "new",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "A new section appeared in the Help Center article on using Skydive. It mentions skydive 4 times. It appears to be about pointer and keyboard actions, macOS and availability or plans. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "Use Skydive. Send feedback or quit Skydive on Mac To report a problem, right-click the Skydive icon in the Dock and select Send Feedback if it's available. To close Skydive, select Quit from the same menu.",
+  "topics": [
+    "pointer and keyboard actions",
+    "macOS",
+    "availability or plans"
+  ],
+  "content_hash": "002e9ba34615c14b"
+}
