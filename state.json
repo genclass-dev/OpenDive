@@ -72,14 +72,14 @@
       "lastModified": "Fri, 18 Dec 2026 17:11:41 GMT"
     },
     "changelog-rss": {
-      "etag": "W/\"42ff7f8e45b596b2db0a8d3ae0103b72\"",
+      "etag": "W/\"defce375727b9d81197d1808df26a0fb\"",
       "items": {
         "https://developers.openai.com/codex/changelog/#codex-2026-12-14-skydive": {
           "h": "0e3b128e9e7a2f5c",
           "s": "198b6d06 3dd78b6a"
         }
       },
-      "lastModified": "Fri, 18 Dec 2026 18:16:50 GMT"
+      "lastModified": "Fri, 18 Dec 2026 20:17:48 GMT"
     },
     "community-tag": {
       "items": {
@@ -110,6 +110,10 @@
     },
     "help-skydive": {
       "items": {
+        "before-you-start": {
+          "h": "243471aedf829a77",
+          "s": "574135bb 64ff7241 665ce367 74e492d5 7ce40b83 922e22cc d5d3a7a3 e349b49f"
+        },
         "customize-skydive/add-custom-instructions": {
           "h": "3ea17fa42f4fb831",
           "s": "43ecfd28 886b99d5 9b7cd687 ac96fb01 f196bc10"
@@ -131,8 +135,12 @@
           "s": "30de9d79 60f7495b bb81e650 c5983fd7 c80ef6ca d4b1ea57 f981707e"
         },
         "overview/availability": {
-          "h": "fae79a8d2ec7d7a1",
-          "s": "12f67f85 20a785e3 42f651ce 47bd82a7 6c6ffc69 f31db067 fd3582e3"
+          "h": "bbed64d0ee68c12b",
+          "s": "12f67f85 47bd82a7 6c6ffc69 8ac59747 f31db067 fd3582e3"
+        },
+        "overview/find-skydive-in-the-desktop-app": {
+          "h": "fa5d4ed4b9c8fc10",
+          "s": "06071170 37a0e909 4339b479 44751e23 47bd82a7 74ea4a5b 92d4a422 c737dcc6 fbecea5a"
         },
         "overview/find-skydive-in-the-mac-app": {
           "h": "216b9b677c8445a8",
@@ -145,6 +153,18 @@
         "set-up-skydive/manage-permissions-after-setup": {
           "h": "02b048d89c2578d8",
           "s": "31c50087 46e4bc3a 75ff32ef 7635f14d f1a2584f"
+        },
+        "set-up-skydive/manage-permissions-on-mac": {
+          "h": "f7bfde5bd955f60e",
+          "s": "31c50087 46e4bc3a 75ff32ef cbf785cc f1a2584f"
+        },
+        "set-up-skydive/on-mac": {
+          "h": "9ac0ccdc402fd257",
+          "s": "16761574 215f5fe6 2b19d43c 42904146 5d514f38 75ff32ef 7cfa3c94 8ba634e7 9a87a365 9a9cfd77 bbdc4504 cfc1dbdd d60fa389"
+        },
+        "set-up-skydive/on-windows": {
+          "h": "607af1c57499f24d",
+          "s": "1729c4ec 3fb37e3e 75ff32ef a54bb73a d533a86e ede8e315"
         },
         "usage-limits/model-speed": {
           "h": "3b0eb485acca2d25",

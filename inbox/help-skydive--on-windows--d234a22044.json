@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "help-skydive--on-windows--d234a22044",
+  "title": "Set up Skydive / On Windows",
+  "date": null,
+  "detected_at": "2026-12-18T20:23:04Z",
+  "change": "new",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "A new section appeared in the Help Center article on using Skydive. It mentions skydive 4 times. It appears to be about voice input, settings, Windows and apps, windows or files. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "Set up Skydive. On Windows Open the ChatGPT app and select Skydive at the bottom of the sidebar. Follow the setup prompts. You can type your request or allow microphone access if you'd like to speak to Skydive. To change your settings later, open the Skydive menu on the...",
+  "topics": [
+    "voice input",
+    "settings",
+    "Windows",
+    "apps, windows or files"
+  ],
+  "content_hash": "607af1c57499f24d"
+}

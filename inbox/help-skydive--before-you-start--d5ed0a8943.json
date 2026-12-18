@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "help-skydive--before-you-start--d5ed0a8943",
+  "title": "Before you start",
+  "date": null,
+  "detected_at": "2026-12-18T20:23:04Z",
+  "change": "new",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "A new section appeared in the Help Center article on using Skydive. It mentions skydive 4 times. It appears to be about voice input, typed input, stopping or steering a running task, pointer and keyboard actions, macOS and availability or plans. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "Before you start On Pro or with a Business Premium seat, Skydive shares your included usage with ChatGPT Work and Codex. Background listening counts even when you're not speaking. If you run out of included usage, your task can keep running and use available credits. To...",
+  "topics": [
+    "voice input",
+    "typed input",
+    "stopping or steering a running task",
+    "pointer and keyboard actions",
+    "macOS",
+    "availability or plans"
+  ],
+  "content_hash": "243471aedf829a77"
+}

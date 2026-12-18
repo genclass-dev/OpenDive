@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "help-skydive--find-skydive-in-the-desktop-app--a07e66b4b5",
+  "title": "Overview / Find Skydive in the desktop app",
+  "date": null,
+  "detected_at": "2026-12-18T20:23:04Z",
+  "change": "new",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "A new section appeared in the Help Center article on using Skydive. It mentions skydive 3 times. It appears to be about Windows, macOS, availability or plans and apps, windows or files. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "Overview. Find Skydive in the desktop app If you don't see Skydive at the bottom of the sidebar, try these steps. - If you use more than one account or workspace, switch to the one with the eligible plan or seat. - Install any available updates for ChatGPT. On Mac, open the...",
+  "topics": [
+    "Windows",
+    "macOS",
+    "availability or plans",
+    "apps, windows or files"
+  ],
+  "content_hash": "fa5d4ed4b9c8fc10"
+}

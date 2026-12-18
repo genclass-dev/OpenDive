@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "help-skydive--availability--6e2039906b",
+  "title": "Overview / Availability",
+  "date": null,
+  "detected_at": "2026-12-18T20:23:04Z",
+  "change": "updated",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "An existing section in the Help Center article on using Skydive changed: 1 sentence is new or reworded. It mentions skydive 3 times. It appears to be about macOS. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "On a Mac, you need macOS 26 or later to use Skydive.",
+  "topics": [
+    "macOS"
+  ],
+  "content_hash": "bbed64d0ee68c12b"
+}

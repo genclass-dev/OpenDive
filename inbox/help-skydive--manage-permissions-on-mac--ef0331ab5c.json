@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "help-skydive--manage-permissions-on-mac--ef0331ab5c",
+  "title": "Set up Skydive / Manage permissions on Mac",
+  "date": null,
+  "detected_at": "2026-12-18T20:23:04Z",
+  "change": "new",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "A new section appeared in the Help Center article on using Skydive. It mentions skydive 5 times. It appears to be about voice input, settings, permissions, data handling and macOS. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "Set up Skydive. Manage permissions on Mac You can change what Skydive can access in System Settings > Privacy & Security on your Mac. Select the permission you want to change and use the switch next to Skydive to turn access on or off. For example, if you skipped microphone...",
+  "topics": [
+    "voice input",
+    "settings",
+    "permissions",
+    "data handling",
+    "macOS"
+  ],
+  "content_hash": "f7bfde5bd955f60e"
+}

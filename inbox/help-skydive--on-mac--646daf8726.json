@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "help-skydive--on-mac--646daf8726",
+  "title": "Set up Skydive / On Mac",
+  "date": null,
+  "detected_at": "2026-12-18T20:23:04Z",
+  "change": "new",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "A new section appeared in the Help Center article on using Skydive. It mentions skydive 9 times. It appears to be about voice input, keyboard shortcuts, pointer and keyboard actions, permissions, data handling and macOS. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "Set up Skydive. On Mac - To get started, open the ChatGPT app on your Mac and select Skydive at the bottom of the sidebar. During setup, you'll be asked to give Skydive permission to see your screen and interact with your apps. - When prompted, allow Screen Recording so...",
+  "topics": [
+    "voice input",
+    "keyboard shortcuts",
+    "pointer and keyboard actions",
+    "permissions",
+    "data handling",
+    "macOS"
+  ],
+  "content_hash": "9ac0ccdc402fd257"
+}
