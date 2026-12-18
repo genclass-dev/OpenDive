@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "skydive-docs--skydive--468b8074f9",
+  "title": "Skydive",
+  "date": null,
+  "detected_at": "2026-12-18T18:25:37Z",
+  "change": "updated",
+  "source": "skydive-docs",
+  "source_name": "the Skydive documentation page",
+  "source_url": "https://learn.chatgpt.com/docs/features/skydive",
+  "summary": "An existing section in the Skydive documentation page changed: 1 sentence is new or reworded. It mentions skydive 4 times. It appears to be about speed and apps, windows or files. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "apps in real time.",
+  "topics": [
+    "speed",
+    "apps, windows or files"
+  ],
+  "content_hash": "7c51ee1c77b6c312"
+}

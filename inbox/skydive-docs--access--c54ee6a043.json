@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "skydive-docs--access--c54ee6a043",
+  "title": "Skydive / Access",
+  "date": null,
+  "detected_at": "2026-12-18T18:25:37Z",
+  "change": "updated",
+  "source": "skydive-docs",
+  "source_name": "the Skydive documentation page",
+  "source_url": "https://learn.chatgpt.com/docs/features/skydive",
+  "summary": "An existing section in the Skydive documentation page changed: 2 sentences are new or reworded. It mentions skydive 3 times. It appears to be about Windows, macOS and apps, windows or files. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "The ChatGPT desktop app supports Skydive on macOS 26 or later and on Windows 10 version 2004 (build 19041) or later, including Windows 11.",
+  "topics": [
+    "Windows",
+    "macOS",
+    "apps, windows or files"
+  ],
+  "content_hash": "249af45b029f1236"
+}

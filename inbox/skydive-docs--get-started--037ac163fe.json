@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "skydive-docs--get-started--037ac163fe",
+  "title": "Skydive / Get started",
+  "date": null,
+  "detected_at": "2026-12-18T18:25:37Z",
+  "change": "updated",
+  "source": "skydive-docs",
+  "source_name": "the Skydive documentation page",
+  "source_url": "https://learn.chatgpt.com/docs/features/skydive",
+  "summary": "An existing section in the Skydive documentation page changed: 38 sentences are new or reworded. It mentions skydive 8 times. It appears to be about voice input, typed input, keyboard shortcuts, stopping or steering a running task, settings and permissions. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "Update your ChatGPT desktop app to the latest version. Select Skydive next to your profile in the sidebar. If the button is missing, quit and reopen the app. On Windows, you might not see the button until the rollout reaches your account. {/ prettier-ignore /} <Tabs...",
+  "topics": [
+    "voice input",
+    "typed input",
+    "keyboard shortcuts",
+    "stopping or steering a running task",
+    "settings",
+    "permissions"
+  ],
+  "content_hash": "d0599b64f5a43128"
+}

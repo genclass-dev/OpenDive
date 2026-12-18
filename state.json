@@ -6,7 +6,7 @@
       "lastModified": "Fri, 18 Dec 2026 16:18:43 GMT"
     },
     "app-builds": {
-      "etag": "W/\"0x8DF5C64470C84F2\"",
+      "etag": "W/\"0x8DF5D29FC439013\"",
       "items": {
         "26.1209.22210": {
           "h": "51c8cd6bd645982c",
@@ -44,6 +44,10 @@
           "h": "59171d92adfbd1cd",
           "s": "59171d92"
         },
+        "26.1215.40051": {
+          "h": "fcb1660a80171eaa",
+          "s": "fcb1660a"
+        },
         "26.727.51351": {
           "h": "27ccc58b18fc1f46",
           "s": "27ccc58b"
@@ -65,17 +69,17 @@
           "s": "4b0bed09"
         }
       },
-      "lastModified": "Thu, 17 Dec 2026 17:36:26 GMT"
+      "lastModified": "Fri, 18 Dec 2026 17:11:41 GMT"
     },
     "changelog-rss": {
-      "etag": "W/\"10d04e6b32b7e1186d1db9344348e9dc\"",
+      "etag": "W/\"42ff7f8e45b596b2db0a8d3ae0103b72\"",
       "items": {
         "https://developers.openai.com/codex/changelog/#codex-2026-12-14-skydive": {
           "h": "0e3b128e9e7a2f5c",
           "s": "198b6d06 3dd78b6a"
         }
       },
-      "lastModified": "Fri, 18 Dec 2026 16:18:19 GMT"
+      "lastModified": "Fri, 18 Dec 2026 18:16:50 GMT"
     },
     "community-tag": {
       "items": {
@@ -186,6 +190,10 @@
           "h": "e9abc23a04e9ee1d",
           "s": "06e6ae78 44cdd2ad 7b2bbcd6 822349ce 99e12e52 d8de68be e9748273"
         },
+        "using-skydive-on-mac-and-windows": {
+          "h": "d2ba60cb1e2b2b8e",
+          "s": "2cf3e81f 309f0a7a 37eb7a53 54e436d7 7678e9da afaa8884"
+        },
         "using-skydive-on-your-mac": {
           "h": "2d4610ee5ec02c7e",
           "s": "09abac70 309f0a7a 37eb7a53 7af8657e b307640c fff54013"
@@ -214,24 +222,24 @@
     "skydive-docs": {
       "items": {
         "skydive": {
-          "h": "3c9fae0805f497d1",
-          "s": "36788672 57eedc3e 6a83d7db 74b62aff 9f4366fd a90bd757 c9791bc8 cf216cb9 d052b380 f000de60 f7bd8a19 fa45f90c"
+          "h": "7c51ee1c77b6c312",
+          "s": "36788672 57eedc3e 6a83d7db 74b62aff 9f4366fd a90bd757 c9791bc8 cf216cb9 d052b380 dadc382b f000de60 fa45f90c"
         },
         "skydive/access": {
-          "h": "e1c82d6591ce7859",
-          "s": "0c58e3a5 46295255 50209ff8 7835dad9 9ccc97c6 ad33e271 b36828d0 b5560cee cde32588 d3bbbb20 e3495caf ec5ba0ab"
+          "h": "249af45b029f1236",
+          "s": "0c58e3a5 46295255 50209ff8 7835dad9 9ccc97c6 b24a4b85 b5560cee b8e47b48 cde32588 d3bbbb20 e3495caf ec5ba0ab"
         },
         "skydive/configuration": {
-          "h": "17666af3e2d029f7",
-          "s": "6c8c790e 7ce0bcef 9ccc97c6 b332c349 b740bc87 c20ebf55 d6754280 de02ed3d"
+          "h": "97488744efd8be00",
+          "s": "0665d9ee 11367beb 3badb618 6b951ca6 6c8c790e 7ce0bcef 87551629 9999688d 9ccc97c6 b332c349 b3f5f6ad b740bc87 de02ed3d ead48b17"
         },
         "skydive/get-started": {
-          "h": "a0bcb56851170a18",
-          "s": "217316f5 293241ef 2a634b91 4c067b29 5f56147d 61e8d44a 852656dc 9ccc97c6 b7df6f15 cad5ed64 f430a99b f46a74aa"
+          "h": "d0599b64f5a43128",
+          "s": "0022d83b 008271ec 085f4378 0e24d580 10aa3b7b 26a88807 29a7221c 2f6aca9a 2ffae754 34316540 40113e2a 46874824 4c067b29 4e387bdb 601c593d 61e8d44a 62b67e1f 654be434 71640981 88aee190 95ce9902 973b5f86 99287875 9c87f7d0 9ccc97c6 a3513cf5 a362be3c a8c3f361 b8203dee b9c730e6 cc4d13ba d1991c64 d724b4fe da1f97da dd7cb4d5 e55c73e2 e624169d f46a74aa"
         },
         "skydive/interrupt-and-steer": {
-          "h": "348bb51c6660f9d7",
-          "s": "02a31bf1 0bc9e68d 166f2604 1a9d427a 1e2145f1 4c90e60a 4e5aed6e 57dc6bae 734244d5 7a9e23f3 88c4391f 8bdae1a0 8cb9aa35 9bd3b886 9ccc97c6 ac238524 be13f7f1 d3f15701 e616403d f4a3b9a8 fee683ee"
+          "h": "fa4c4961578e7d4a",
+          "s": "0bc9e68d 166f2604 1a9d427a 1e2145f1 39e87d03 4c90e60a 4e5aed6e 57dc6bae 734244d5 88c4391f 8bdae1a0 8cb9aa35 92690c9e 9bd3b886 9ccc97c6 ac238524 be13f7f1 e9f339a7 f4a3b9a8"
         },
         "skydive/try-it-yourself": {
           "h": "9351c7a3439f7e91",

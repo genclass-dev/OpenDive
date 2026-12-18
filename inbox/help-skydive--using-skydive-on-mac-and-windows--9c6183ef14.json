@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "help-skydive--using-skydive-on-mac-and-windows--9c6183ef14",
+  "title": "Using Skydive on Mac and Windows",
+  "date": null,
+  "detected_at": "2026-12-18T18:25:37Z",
+  "change": "new",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "A new section appeared in the Help Center article on using Skydive. It mentions skydive 3 times. It appears to be about speed, Windows, macOS and apps, windows or files. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "Using Skydive on Mac and Windows Use your computer at the speed of thought. Skydive can guide you through a task in an app on your computer or carry it out for you. Type your request or say it aloud and watch Skydive work in real time. Use the ChatGPT desktop app for Mac or...",
+  "topics": [
+    "speed",
+    "Windows",
+    "macOS",
+    "apps, windows or files"
+  ],
+  "content_hash": "d2ba60cb1e2b2b8e"
+}

@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "skydive-docs--configuration--809f123d58",
+  "title": "Skydive / Configuration",
+  "date": null,
+  "detected_at": "2026-12-18T18:25:37Z",
+  "change": "updated",
+  "source": "skydive-docs",
+  "source_name": "the Skydive documentation page",
+  "source_url": "https://learn.chatgpt.com/docs/features/skydive",
+  "summary": "An existing section in the Skydive documentation page changed: 8 sentences are new or reworded. It mentions skydive 8 times. It appears to be about keyboard shortcuts, pointer and keyboard actions, settings, speed, memory or custom instructions and Windows. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "After setup, open Settings → Integrations → Skydive in the ChatGPT desktop app. On Windows, you can also right-click the Skydive icon on the taskbar and select Settings. Open Skydive. Change the keyboard shortcut. The example below shows the Mac shortcut. Illustration:...",
+  "topics": [
+    "keyboard shortcuts",
+    "pointer and keyboard actions",
+    "settings",
+    "speed",
+    "memory or custom instructions",
+    "Windows"
+  ],
+  "content_hash": "97488744efd8be00"
+}
