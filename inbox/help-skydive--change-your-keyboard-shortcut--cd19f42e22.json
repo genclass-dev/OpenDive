@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "help-skydive--change-your-keyboard-shortcut--cd19f42e22",
+  "title": "Customize Skydive / Change your keyboard shortcut",
+  "date": null,
+  "detected_at": "2026-12-19T00:37:40Z",
+  "change": "updated",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "An existing section in the Help Center article on using Skydive changed: 1 sentence is new or reworded. It mentions skydive 3 times. It appears to be about keyboard shortcuts, settings and apps, windows or files. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "To change your shortcut, go to Settings > Keyboard shortcuts in the ChatGPT app.",
+  "topics": [
+    "keyboard shortcuts",
+    "settings",
+    "apps, windows or files"
+  ],
+  "content_hash": "3a91dd21ab835a7b"
+}

@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "help-skydive--model-speed--d9fdd970a2",
+  "title": "Regular usage limits on Pro and Business Premium / Model speed",
+  "date": null,
+  "detected_at": "2026-12-19T00:37:40Z",
+  "change": "new",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "A new section appeared in the Help Center article on using Skydive. It mentions skydive 1 time. It appears to be about speed and the underlying model. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "Regular usage limits on Pro and Business Premium. Model speed Everyone starts on Default . On Pro 500, you can switch to Fastest as soon as you get access to Skydive. Fastest uses up your shared allowance more quickly than Default.",
+  "topics": [
+    "speed",
+    "the underlying model"
+  ],
+  "content_hash": "8b3c33731a041c55"
+}

@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "help-skydive--what-happens-when-i-use-up-my-allowance--d82e26bb43",
+  "title": "Regular usage limits on Pro and Business Premium / What happens when I use up my allowance?",
+  "date": null,
+  "detected_at": "2026-12-19T00:37:40Z",
+  "change": "new",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "A new section appeared in the Help Center article on using Skydive. It mentions skydive 5 times. It appears to be about stopping or steering a running task, settings, speed, permissions, safety checks or confirmations and availability or plans. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "...If you use up your allowance in ChatGPT Work or Codex, you've also reached your limit for Skydive. When your allowance resets, you can use it across all three again. Reaching 100% doesn't automatically stop your task. Limit reached and Using credits are warnings. If your...",
+  "topics": [
+    "stopping or steering a running task",
+    "settings",
+    "speed",
+    "permissions",
+    "safety checks or confirmations",
+    "availability or plans"
+  ],
+  "content_hash": "985b0ac1eb2da1bb"
+}

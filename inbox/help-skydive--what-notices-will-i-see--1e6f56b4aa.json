@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "help-skydive--what-notices-will-i-see--1e6f56b4aa",
+  "title": "Regular usage limits on Pro and Business Premium / What notices will I see?",
+  "date": null,
+  "detected_at": "2026-12-19T00:37:40Z",
+  "change": "new",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "A new section appeared in the Help Center article on using Skydive. It mentions skydive 1 time. It appears to be about stopping or steering a running task and availability or plans. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "Regular usage limits on Pro and Business Premium. What notices will I see? Skydive checks your usage when it connects and about once a minute after that. Brief notices show how much of your plan's included allowance you've used. They aren't charges. They help you keep track...",
+  "topics": [
+    "stopping or steering a running task",
+    "availability or plans"
+  ],
+  "content_hash": "a437976d6471a642"
+}

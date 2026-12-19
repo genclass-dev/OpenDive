@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "help-skydive--what-counts-toward-my-usage--aba8c26bdf",
+  "title": "Regular usage limits on Pro and Business Premium / What counts toward my usage?",
+  "date": null,
+  "detected_at": "2026-12-19T00:37:40Z",
+  "change": "new",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "A new section appeared in the Help Center article on using Skydive. It mentions skydive 3 times. It appears to be about availability or plans. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "Regular usage limits on Pro and Business Premium. What counts toward my usage? Skydive shares your plan's included usage with ChatGPT Work and Codex. Usage starts when you type or Skydive begins listening. The longer Skydive listens or takes action, the more of your...",
+  "topics": [
+    "availability or plans"
+  ],
+  "content_hash": "e936ede4486c07e6"
+}

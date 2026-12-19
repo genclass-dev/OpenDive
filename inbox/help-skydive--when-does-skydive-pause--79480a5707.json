@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "help-skydive--when-does-skydive-pause--79480a5707",
+  "title": "Regular usage limits on Pro and Business Premium / When does Skydive pause?",
+  "date": null,
+  "detected_at": "2026-12-19T00:37:40Z",
+  "change": "new",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "A new section appeared in the Help Center article on using Skydive. It mentions skydive 8 times. It appears to be about voice input, keyboard shortcuts, stopping or steering a running task, safety checks or confirmations and macOS. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "Regular usage limits on Pro and Business Premium. When does Skydive pause? The first time Skydive sees you've used 50% or more of your 5-hour or weekly allowance, it pauses your task, stops listening, and asks if you want to continue. You may see the prompt twice, once for...",
+  "topics": [
+    "voice input",
+    "keyboard shortcuts",
+    "stopping or steering a running task",
+    "safety checks or confirmations",
+    "macOS"
+  ],
+  "content_hash": "e134967956490487"
+}

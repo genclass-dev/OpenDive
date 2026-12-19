@@ -72,14 +72,14 @@
       "lastModified": "Fri, 18 Dec 2026 17:11:41 GMT"
     },
     "changelog-rss": {
-      "etag": "W/\"defce375727b9d81197d1808df26a0fb\"",
+      "etag": "W/\"10d04e6b32b7e1186d1db9344348e9dc\"",
       "items": {
         "https://developers.openai.com/codex/changelog/#codex-2026-12-14-skydive": {
           "h": "0e3b128e9e7a2f5c",
           "s": "198b6d06 3dd78b6a"
         }
       },
-      "lastModified": "Fri, 18 Dec 2026 20:17:48 GMT"
+      "lastModified": "Fri, 18 Dec 2026 23:48:06 GMT"
     },
     "community-tag": {
       "items": {
@@ -123,8 +123,8 @@
           "s": "43ecfd28 60bbf137 76c05447 77a2502f 7a01c8d0 b8ec364f e240788c"
         },
         "customize-skydive/change-your-keyboard-shortcut": {
-          "h": "81a145374beca28b",
-          "s": "43ecfd28 5a8d5ac8 b16e0b0b d81743a6"
+          "h": "3a91dd21ab835a7b",
+          "s": "43ecfd28 5a8d5ac8 8d175fc5 b16e0b0b"
         },
         "how-openai-handles-data-from-the-skydive": {
           "h": "4ad9165712b85e1d",
@@ -149,6 +149,26 @@
         "overview/holiday-promotion": {
           "h": "a898745d32ec191c",
           "s": "218baf1e 395fc951 47bd82a7 7651192c 9d488bab 9f6c85b0 ad1ab95c b478cc6e e4a26dbb"
+        },
+        "regular-usage-limits-on-pro-and-business/model-speed": {
+          "h": "8b3c33731a041c55",
+          "s": "18815396 34f2c132 56923e79 a4e173e1 c326e990"
+        },
+        "regular-usage-limits-on-pro-and-business/what-counts-toward-my-usage": {
+          "h": "e936ede4486c07e6",
+          "s": "0b1fa766 34f2c132 363817e7 4d959c1a 84126e02 eba9b5b1"
+        },
+        "regular-usage-limits-on-pro-and-business/what-happens-when-i-use-up-my-allowance": {
+          "h": "985b0ac1eb2da1bb",
+          "s": "07674d0c 077a8dfb 1588c0d2 19b2c5b6 1b4a1f96 2eea71c8 34f2c132 3c194e97 4377fe51 44480ac4 61f10a9f 63a22e09 7dd99878 8a0b77a1 90f1baec 93415c05 ac8ddae8 b1d52ddf b42163a8 c227a631 ec03c1f2 f99c6763 febfb68d"
+        },
+        "regular-usage-limits-on-pro-and-business/what-notices-will-i-see": {
+          "h": "a437976d6471a642",
+          "s": "0aa97cbc 0b1323fa 2536b2d3 34f2c132 4afac07c 5148b048 c24efeb4 d9c25d4c"
+        },
+        "regular-usage-limits-on-pro-and-business/when-does-skydive-pause": {
+          "h": "e134967956490487",
+          "s": "0ee7fb3e 34f2c132 398575d7 3d1c9700 58b1a541 5adde612 60d73804 6548b73b 66aaa364 88ad5e34 b166204e cd992495 f5599732"
         },
         "set-up-skydive": {
           "h": "abb77d7320a9e2a8",
