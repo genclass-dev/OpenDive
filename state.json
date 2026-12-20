@@ -76,20 +76,20 @@
       "lastModified": "Sat, 19 Dec 2026 04:45:39 GMT"
     },
     "changelog-rss": {
-      "etag": "W/\"42ff7f8e45b596b2db0a8d3ae0103b72\"",
+      "etag": "W/\"0386280aa00fef1b76738e5a8fc1e8be\"",
       "items": {
         "https://developers.openai.com/codex/changelog/#codex-2026-12-14-skydive": {
           "h": "0e3b128e9e7a2f5c",
           "s": "198b6d06 3dd78b6a"
         }
       },
-      "lastModified": "Sun, 20 Dec 2026 20:17:13 GMT"
+      "lastModified": "Sun, 20 Dec 2026 22:11:35 GMT"
     },
     "community-tag": {
       "items": {
         "community.openai.com-topic-1431315": {
-          "h": "57d9209ea2b4eb46",
-          "s": "0c2688d3 1f482a85 2c524646 2de126c9 3c58cb66 46576606 4ee22538 5ec3ddd5 6bab5325 8ff8e450 9bd3b886 ab8503a6 c41b2cdc cb166058 cd608320 d83deb01 f18c716c f8203a57 faa9a2cf"
+          "h": "b4549e5a139a90e9",
+          "s": "0c2688d3 2c524646 2de126c9 3c58cb66 46576606 4ee22538 5ec3ddd5 6bab5325 8ff8e450 9bd3b886 ab8503a6 c03e5644 c41b2cdc cb166058 cd608320 d83deb01 f18c716c f8203a57 faa9a2cf"
         }
       }
     },
