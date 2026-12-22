@@ -1,12 +1,12 @@
 {
   "sources": {
     "api-changelog": {
-      "etag": "W/\"71c732aa9d57cbe49f6b9774872aa731\"",
+      "etag": "W/\"bf2f916d8dc29915f0864b38e4fb07eb\"",
       "items": {},
-      "lastModified": "Mon, 21 Dec 2026 22:17:59 GMT"
+      "lastModified": "Tue, 22 Dec 2026 18:16:09 GMT"
     },
     "app-builds": {
-      "etag": "W/\"0x8DF5F6681459828\"",
+      "etag": "W/\"0x8DF604AF1E5D165\"",
       "items": {
         "26.1209.22210": {
           "h": "51c8cd6bd645982c",
@@ -56,6 +56,10 @@
           "h": "ef116a9a0e6a4087",
           "s": "ef116a9a"
         },
+        "26.1218.42203": {
+          "h": "a84da683af22ae54",
+          "s": "a84da683"
+        },
         "26.727.51351": {
           "h": "27ccc58b18fc1f46",
           "s": "27ccc58b"
@@ -77,17 +81,17 @@
           "s": "4b0bed09"
         }
       },
-      "lastModified": "Mon, 21 Dec 2026 13:29:57 GMT"
+      "lastModified": "Tue, 22 Dec 2026 16:45:11 GMT"
     },
     "changelog-rss": {
-      "etag": "W/\"42ff7f8e45b596b2db0a8d3ae0103b72\"",
+      "etag": "W/\"10d04e6b32b7e1186d1db9344348e9dc\"",
       "items": {
         "https://developers.openai.com/codex/changelog/#codex-2026-12-14-skydive": {
           "h": "0e3b128e9e7a2f5c",
           "s": "198b6d06 3dd78b6a"
         }
       },
-      "lastModified": "Tue, 22 Dec 2026 16:15:57 GMT"
+      "lastModified": "Tue, 22 Dec 2026 18:16:09 GMT"
     },
     "community-tag": {
       "items": {
