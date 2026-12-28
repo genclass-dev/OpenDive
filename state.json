@@ -6,7 +6,7 @@
       "lastModified": "Fri, 25 Dec 2026 22:31:56 GMT"
     },
     "app-builds": {
-      "etag": "W/\"0x8DF609A2FEE3C45\"",
+      "etag": "W/\"0x8DF64FE302AB0CB\"",
       "items": {
         "26.1209.22210": {
           "h": "51c8cd6bd645982c",
@@ -56,6 +56,10 @@
           "h": "ef116a9a0e6a4087",
           "s": "ef116a9a"
         },
+        "26.1218.102019": {
+          "h": "8f0fefe1313fd068",
+          "s": "8f0fefe1"
+        },
         "26.1218.42203": {
           "h": "a84da683af22ae54",
           "s": "a84da683"
@@ -85,7 +89,7 @@
           "s": "4b0bed09"
         }
       },
-      "lastModified": "Wed, 23 Dec 2026 02:12:25 GMT"
+      "lastModified": "Mon, 28 Dec 2026 16:18:20 GMT"
     },
     "changelog-rss": {
       "etag": "W/\"7921f756e7e238ade8abde7b0032b543\"",
