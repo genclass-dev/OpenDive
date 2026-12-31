@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "help-skydive--find-skydive-in-the-desktop-app--11f1da5b6f",
+  "title": "Overview / Find Skydive in the desktop app",
+  "date": null,
+  "detected_at": "2026-12-31T00:38:48Z",
+  "change": "updated",
+  "source": "help-skydive",
+  "source_name": "the Help Center article on using Skydive",
+  "source_url": "https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac",
+  "summary": "An existing section in the Help Center article on using Skydive changed: 1 sentence is new or reworded. It mentions skydive 3 times. Read the source for the exact behaviour; the excerpt is a short quotation, not a specification.",
+  "excerpt": "If you don't see Skydive at the bottom of the sidebar, try these steps:",
+  "topics": [],
+  "content_hash": "0a08da3f980d90e4"
+}
